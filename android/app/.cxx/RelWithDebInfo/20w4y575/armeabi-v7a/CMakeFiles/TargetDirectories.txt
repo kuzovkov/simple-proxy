@@ -1,0 +1,3 @@
+/home/user1/projects/simple-proxy/android/app/.cxx/RelWithDebInfo/20w4y575/armeabi-v7a/CMakeFiles/simpleproxy_vpn.dir
+/home/user1/projects/simple-proxy/android/app/.cxx/RelWithDebInfo/20w4y575/armeabi-v7a/CMakeFiles/edit_cache.dir
+/home/user1/projects/simple-proxy/android/app/.cxx/RelWithDebInfo/20w4y575/armeabi-v7a/CMakeFiles/rebuild_cache.dir

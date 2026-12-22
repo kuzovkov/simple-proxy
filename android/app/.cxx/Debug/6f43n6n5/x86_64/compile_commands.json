@@ -1,0 +1,7 @@
+[
+{
+  "directory": "/home/user1/projects/simple-proxy/android/app/.cxx/Debug/6f43n6n5/x86_64",
+  "command": "/home/user1/Android/Sdk/ndk/23.1.7779620/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=x86_64-none-linux-android24 --sysroot=/home/user1/Android/Sdk/ndk/23.1.7779620/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dsimpleproxy_vpn_EXPORTS -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security -fexceptions -g  -fno-limit-debug-info -fPIC -o CMakeFiles/simpleproxy_vpn.dir/simpleproxy_vpn.c.o -c /home/user1/projects/simple-proxy/android/app/src/main/jni/simpleproxy_vpn.c",
+  "file": "/home/user1/projects/simple-proxy/android/app/src/main/jni/simpleproxy_vpn.c"
+}
+]

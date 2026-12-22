@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimpleProxyVPN</string>
+    <string name="server_ip_hint">Server IP (e.g., 127.0.0.1)</string>
+    <string name="server_port_hint">Server Port (e.g., 7000)</string>
+    <string name="xor_key_hint">XOR Key (hex, e.g., AB)</string>
+    <string name="password_hint">Password</string>
+    <string name="local_proxy_port_hint">Local Proxy Port (e.g., 9000)</string>
+    <string name="dns_hint">DNS Server (e.g., 1.1.1.1)</string>
+    <string name="start_button">Start</string>
+    <string name="stop_button">Stop</string>
+    <string name="status_disconnected">Status: Disconnected</string>
+    <string name="status_connecting">Status: Connecting...</string>
+    <string name="status_running">Status: Running</string>
+    <string name="status_error">Status: Error</string>
+    <string name="logs_label">Connection Logs</string>
+</resources>

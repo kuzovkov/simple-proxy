@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/xml_backup_rules.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/xml/backup_rules.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/xml_data_extraction_rules.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/xml/data_extraction_rules.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/layout_activity_main.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/layout/activity_main.xml"
+    }
+]

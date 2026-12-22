@@ -1,0 +1,2 @@
+ninja: Entering directory `/home/user1/projects/simple-proxy/android/app/.cxx/Debug/6f43n6n5/armeabi-v7a'
+ninja: no work to do.

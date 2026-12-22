@@ -1,0 +1,27 @@
+{
+  "buildFiles": [
+    "/home/user1/projects/simple-proxy/android/app/src/main/jni/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/user1/Android/Sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/home/user1/projects/simple-proxy/android/app/.cxx/Debug/6f43n6n5/x86_64",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/user1/Android/Sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/home/user1/projects/simple-proxy/android/app/.cxx/Debug/6f43n6n5/x86_64",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "simpleproxy_vpn::@6890427a1f51a3e7e1df": {
+      "artifactName": "simpleproxy_vpn",
+      "abi": "x86_64",
+      "output": "/home/user1/projects/simple-proxy/android/app/build/intermediates/cxx/Debug/6f43n6n5/obj/x86_64/libsimpleproxy_vpn.so",
+      "runtimeFiles": []
+    }
+  }
+}

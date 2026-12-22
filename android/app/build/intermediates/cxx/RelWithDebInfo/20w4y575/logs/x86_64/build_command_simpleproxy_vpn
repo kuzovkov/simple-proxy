@@ -1,0 +1,4 @@
+/home/user1/Android/Sdk/cmake/3.22.1/bin/ninja \
+  -C \
+  /home/user1/projects/simple-proxy/android/app/.cxx/RelWithDebInfo/20w4y575/x86_64 \
+  simpleproxy_vpn

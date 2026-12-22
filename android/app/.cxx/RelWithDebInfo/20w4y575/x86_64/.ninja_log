@@ -1,0 +1,5 @@
+# ninja log v5
+0	57	1797976902700360544	CMakeFiles/simpleproxy_vpn.dir/simpleproxy_vpn.c.o	6644d5daa24dfe5
+57	80	1797976902724360132	/home/user1/projects/simple-proxy/android/app/build/intermediates/cxx/RelWithDebInfo/20w4y575/obj/x86_64/libsimpleproxy_vpn.so	e00bdc7526023374
+1	59	1797977775925987051	CMakeFiles/simpleproxy_vpn.dir/simpleproxy_vpn.c.o	6644d5daa24dfe5
+59	83	1797977775949986712	/home/user1/projects/simple-proxy/android/app/build/intermediates/cxx/RelWithDebInfo/20w4y575/obj/x86_64/libsimpleproxy_vpn.so	e00bdc7526023374

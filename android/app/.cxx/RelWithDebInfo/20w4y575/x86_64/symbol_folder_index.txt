@@ -1,0 +1,1 @@
+/home/user1/projects/simple-proxy/android/app/build/intermediates/cxx/RelWithDebInfo/20w4y575/obj/x86_64
