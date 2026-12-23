@@ -40,7 +40,7 @@ Device apps ──all TCP──► TUN fd (VpnService, 10.66.0.2/32, MTU 1360)
 | `android/app/src/main/jni/CMakeLists.txt` | Builds the shim, links against the prebuilt bridge `.so` for `ANDROID_ABI`. Root `sha256.c`/`hmac.c` are NOT compiled here anymore (Go uses stdlib crypto). |
 | `android/app/build.gradle` | AGP module: compileSdk/targetSdk 33, minSdk 24, `abiFilters` (no `x86`), release signing from `app/release.keystore` (test-only keystore committed on purpose) |
 | `android/app/src/main/AndroidManifest.xml` | INTERNET + FOREGROUND_SERVICE; service with `BIND_VPN_SERVICE` permission and `android.net.VpnService` intent filter |
-| `android/psd.md` | Original task spec (Russian) — authoritative requirements |
+| `.tasks/android/psd.md` | Original task spec (Russian) — authoritative requirements |
 | `android/README.md` | Full build/install/ADB/debug instructions and testing checklist |
 
 Design constraints:
@@ -125,7 +125,7 @@ adb logcat -d | grep -iE "FATAL|AndroidRuntime|simpleproxy"
 </when_debugging>
 
 <when_modifying>
-1. Read `android/psd.md` first — it is the authoritative spec (protocol, UI fields,
+1. Read `.tasks/android/psd.md` first — it is the authoritative spec (protocol, UI fields,
    manifest requirements, portability constraints).
 2. Kotlin UI/service changes stay in `MainActivity.kt` / `SimpleProxyVpnService.kt`.
    Keep the broadcast actions (`ACTION_STATUS`, `ACTION_LOG`) stable — `MainActivity`
