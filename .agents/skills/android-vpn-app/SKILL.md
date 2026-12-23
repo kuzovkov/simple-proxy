@@ -28,7 +28,10 @@ Device apps ──all TCP──► TUN fd (VpnService, 10.66.0.2/32, MTU 1360)
 
 | File | Role |
 |------|------|
-| `android/app/src/main/java/com/example/simpleproxyvpn/MainActivity.kt` | Settings UI (server IP/port, XOR hex, password), SharedPreferences persistence, Start/Stop button, log view fed by local broadcasts |
+| `android/app/src/main/java/com/example/simpleproxyvpn/MainActivity.kt` | Two-screen UI: profile list (`activity_main.xml`) + profile form (`activity_profile.xml`: name, server IP/port, XOR hex, password, local proxy port, DNS, logs). Saves only on Save/Start; Start of another profile stops the running one; running profile cannot be deleted; status from local broadcasts |
+| `android/app/src/main/java/com/example/simpleproxyvpn/Profile.kt` | Profile model; `isComplete()` gates the list play/stop icon |
+| `android/app/src/main/java/com/example/simpleproxyvpn/ProfileStore.kt` | Profiles as JSON (`PROFILES_JSON`) + `ACTIVE_PROFILE_ID` in `SimpleProxyPrefs`; migrates legacy single-config keys on first run |
+| `android/app/src/main/java/com/example/simpleproxyvpn/ProfileAdapter.kt` | RecyclerView adapter: row/pencil open the form, play/stop for complete profiles, green highlight for the active profile |
 | `android/app/src/main/java/com/example/simpleproxyvpn/SimpleProxyVpnService.kt` | `VpnService` foreground service. Builds the TUN interface (`VpnService.Builder`: address `10.66.0.2/32`, route `0.0.0.0/0`, DNS 1.1.1.1 + 8.8.8.8, MTU 1360), loads `libsimpleproxy_bridge.so` then `libsimpleproxy_vpn.so`, calls `startNativeEngine(...)`, hosts the `protectSocket(fd)` callback |
 | `android/app/src/main/jni/simpleproxy_vpn.c` | Thin JNI shim: `startNativeEngine()`/`stopNativeEngine()`, keeps JVM/service refs, registers `wrapper_protect` with the bridge via `setProtectCallback()`, ferries config + TUN fd to Go (`setTunnelConfig`/`StartEngine`/`StopEngine`). No protocol code. |
 | `android/bridge/bridge.go` | Go engine: opens the TUN via `fdbased.Open("<fd>", mtu, 0)`, `core.CreateStack` + `tunnel.T()`, `xorProxy` (`dialTunnel()`/`xorConn`), `dnsOverTCPConn` DNS-over-TCP bridge, `StartEngine`/`StopEngine`/`setTunnelConfig` cgo exports |
@@ -78,8 +81,8 @@ Order matters: Gradle NEVER builds Go code; it packages `jniLibs/` verbatim.
 cd android
 ./build_bridge.sh    # after ANY android/bridge/*.go|*.c edit; refreshes jniLibs/*/.so
                      # needs Go 1.27 (GOROOT=/home/user1/go-sdk) + NDK 23.1.7779620
-JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 /path/to/gradle-7.5/bin/gradle assembleDebug
-JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 /path/to/gradle-7.5/bin/gradle assembleRelease
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleDebug
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleRelease
 # Outputs:
 #   app/build/outputs/apk/debug/app-debug.apk
 #   app/build/outputs/apk/release/app-release.apk (signed with app/release.keystore)
@@ -127,9 +130,12 @@ adb logcat -d | grep -iE "FATAL|AndroidRuntime|simpleproxy"
 <when_modifying>
 1. Read `.tasks/android/psd.md` first — it is the authoritative spec (protocol, UI fields,
    manifest requirements, portability constraints).
-2. Kotlin UI/service changes stay in `MainActivity.kt` / `SimpleProxyVpnService.kt`.
+2. Kotlin UI/service changes stay in `MainActivity.kt` / `SimpleProxyVpnService.kt`
+   (+ `Profile.kt` / `ProfileStore.kt` / `ProfileAdapter.kt` for profiles).
    Keep the broadcast actions (`ACTION_STATUS`, `ACTION_LOG`) stable — `MainActivity`
    parses status strings ("Running", "Auth OK", "Disconnected", "Error") by substring.
+   Profile form edits must stay unsaved until Save/Start; the entry screen is the
+   profile list, never the form (no keyboard on launch).
 3. JNI/bridge signature changes (`setTunnelConfig`, `StartEngine`, `StopEngine`,
    `setProtectCallback`) must stay consistent across `bridge.go` (`//export`),
    `simpleproxy_vpn.c` (`extern`), and `SimpleProxyVpnService.kt` (`external fun`).
@@ -167,9 +173,13 @@ Verify before relying on existing behavior — these are real, documented constr
   is already running; UDP flows idle-close after tun2socks' 60 s session timeout.
 - `tun_fd` is owned by Kotlin: `stopNativeEngine()` must NOT close it (historical
   double-close bug with `vpnInterface.close()` in `stopVpn()`).
-- The UI "Local Proxy Port" and "DNS" fields are saved to SharedPreferences but
-  never reach the engine (DNS servers are hardcoded to 1.1.1.1/8.8.8.8 in the
+- The UI "Local Proxy Port" and "DNS" fields (per profile, in `PROFILES_JSON`) are
+  saved but never reach the engine (DNS servers are hardcoded to 1.1.1.1/8.8.8.8 in the
   `VpnService.Builder`).
+- Material Components 1.8 has no `colorOnSurfaceVariant` (Material 3 only) — using it
+  crashes layout inflation; use `@color/secondary_text` with a `values-night` variant.
+  Gradle 7.5 on this machine lives at `~/tools/gradle-7.5` (download from
+  services.gradle.org if missing); UI-only changes need no `build_bridge.sh`.
 - The bridge accepts hostnames/IPv6 in the VPS field (it goes through `net.Dial`);
   the old C engine was IPv4-only. Target hosts in the XOR header are IP strings
   from the netstack (≤255 bytes).

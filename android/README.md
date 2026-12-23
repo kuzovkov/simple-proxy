@@ -8,7 +8,7 @@
 - Android Studio with NDK and CMake support
 - **JDK 11** (AGP 7.4.2 / Gradle 7.5 refuse to run under JDK 8; the app itself targets Java 8)
 - Android SDK with API 24+ and NDK 23.1.7779620
-- Gradle 7.5 (see `gradle/wrapper/gradle-wrapper.properties`; there is no `gradlew` script in the repo — invoke Gradle directly)
+- Gradle 7.5 (see `gradle/wrapper/gradle-wrapper.properties`; there is no `gradlew` script in the repo — invoke Gradle directly). On this machine it is installed at `~/tools/gradle-7.5`; if it is missing, download `gradle-7.5-bin.zip` from `https://services.gradle.org/distributions/` and unpack it there.
 
 ### Building from Command Line
 
@@ -26,14 +26,15 @@
 
 3. **Build the Go bridge first** (mandatory after any change in `android/bridge/`;
    Gradle packages the prebuilt `app/src/main/jniLibs/<abi>/libsimpleproxy_bridge.so`
-   verbatim — a stale `.so` silently ships old code):
+   verbatim — a stale `.so` silently ships old code). UI/Kotlin-only changes do
+   **not** need this step:
    ```bash
    ./build_bridge.sh
    ```
 
 4. Build the debug APK (JDK 11 required to run Gradle):
    ```bash
-   JAVA_HOME=/path/to/jdk11 /path/to/gradle-7.5/bin/gradle assembleDebug
+   JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleDebug
    ```
 
    Or if you have Gradle installed globally:
@@ -43,7 +44,7 @@
 
 5. Build the release APK (signed with `app/release.keystore`):
    ```bash
-   JAVA_HOME=/path/to/jdk11 /path/to/gradle-7.5/bin/gradle assembleRelease
+   JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleRelease
    ```
 
 6. The APKs will be generated at:
@@ -107,14 +108,16 @@ The `-r` flag reinstalls while keeping app data.
 - The release version is also installable (it's signed with the generated keystore), but provides no debugging benefits for personal testing.
 - **Debug and release APKs are signed with different keys**: installing one over the other
   fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Uninstall first — that wipes the app's
-  saved settings (server IP, port, password, XOR key).
+  saved profile list (server IP, port, password, XOR key, profile names).
 
 ### 4. After Installation
 
-1. Open **SimpleProxyVPN** app on the phone
-2. Enter your VPS server settings (IP, port 7000, XOR key `AB`, password)
-3. Tap **Start** — grant the VPN permission when prompted
-4. Check the status shows "Running" and test connectivity
+1. Open **SimpleProxyVPN** app on the phone — the entry screen is the **profile list**
+   (no keyboard, no auto-saving). Tap **+** to create a profile.
+2. Fill in the profile form (name defaults to the server IP if left empty) and tap
+   **Save**; then tap **Start** — grant the VPN permission when prompted.
+   Alternatively tap the play icon on a complete profile in the list.
+3. Check the status shows "Running" and test connectivity.
 
 ### One-Time Install via Gradle (Alternative)
 
@@ -192,7 +195,10 @@ This Android application provides a VPN service that tunnels traffic through the
 - VPN service using Android's VpnService
 - XOR obfuscated traffic to remote proxy server
 - HMAC-SHA256 authentication
-- Configurable server settings
+- **Named profiles** (v2rayNG-style list): add, edit, delete, start/stop from the list;
+  the running profile is highlighted green; starting another profile stops the current one
+- Configurable server settings per profile (name, server IP/port, XOR key, password,
+  local proxy port, DNS); fields are saved only on **Save** or **Start**
 - Foreground service with persistent notification
 - Support for Android 7+ (API 24+)
 
@@ -207,7 +213,10 @@ android/
 │       └── main/
 │           ├── AndroidManifest.xml
 │           ├── java/com/example/simpleproxyvpn/
-│           │   ├── MainActivity.kt           # Main activity with UI
+│           │   ├── MainActivity.kt           # Two-screen UI: profile list + profile form
+│           │   ├── Profile.kt                # Profile model (name, server, XOR key, password, ...)
+│           │   ├── ProfileStore.kt           # Profiles in SharedPreferences JSON (+ legacy migration)
+│           │   ├── ProfileAdapter.kt         # RecyclerView adapter for the profile list
 │           │   └── SimpleProxyVpnService.kt  # VPN service implementation
 │           ├── jni/
 │           │   ├── CMakeLists.txt            # Thin shim build (links prebuilt Go bridge)
@@ -215,13 +224,21 @@ android/
 │           ├── jniLibs/
 │           │   └── <abi>/libsimpleproxy_bridge.so  # Prebuilt Go bridge (build_bridge.sh output)
 │           └── res/
-│               ├── layout/activity_main.xml  # Main activity layout
+│               ├── layout/
+│               │   ├── activity_main.xml      # Profile list (entry screen)
+│               │   ├── activity_profile.xml   # Profile form (fields + logs)
+│               │   └── item_profile.xml       # One profile row
 │               ├── values/
 │               │   ├── strings.xml           # String resources
 │               │   ├── colors.xml            # Color resources
-│               │   └── themes.xml            # Theme resources
+│               │   └── themes.xml            # Theme resources (NoActionBar, DayNight)
+│               ├── values-night/
+│               │   └── colors.xml            # Night variants (secondary_text)
 │               ├── drawable/
-│               │   └── ic_launcher_foreground.xml  # App icon
+│               │   ├── ic_launcher_foreground.xml  # App icon
+│               │   ├── ic_add.xml / ic_arrow_back.xml / ic_edit.xml
+│               │   ├── ic_delete.xml / ic_play_arrow.xml / ic_stop.xml
+│               │   └── bg_profile.xml / bg_profile_active.xml  # Row backgrounds
 │               └── xml/
 │                   ├── backup_rules.xml      # Backup configuration
 │                   └── data_extraction_rules.xml  # Data extraction rules
@@ -241,29 +258,50 @@ android/
 ## Building the App
 
 1. Open the project in Android Studio, or use the command line — build the Go bridge
-   first, then assemble with Gradle 7.5 under JDK 11:
+   first (bridge changes only), then assemble with Gradle 7.5 under JDK 11:
 
 ```bash
 cd android
 ./build_bridge.sh
-JAVA_HOME=/path/to/jdk11 /path/to/gradle-7.5/bin/gradle assembleDebug
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleDebug
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleRelease
 ```
 
-2. The APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`
+2. The APKs will be generated at:
+   - Debug: `app/build/outputs/apk/debug/app-debug.apk`
+   - Release: `app/build/outputs/apk/release/app-release.apk`
+
+## Profiles
+
+Profiles are stored as a JSON array (`PROFILES_JSON`) plus the running profile id
+(`ACTIVE_PROFILE_ID`) in the `SimpleProxyPrefs` SharedPreferences file. On first
+launch after the profiles UI was introduced, the legacy single-config keys
+(`SERVER_IP`, `SERVER_PORT`, `XOR_KEY`, `PASSWORD`, `LOCAL_PROXY_PORT`, `DNS`) are
+migrated into one profile. A profile is **complete** (play/stop shown in the list)
+when the server IP is non-empty, the port is 1–65535, the XOR key parses as hex
+0–255, and the password is non-empty. The per-profile "Local Proxy Port" and "DNS"
+fields are saved but do not reach the engine (DNS servers are hardcoded to
+1.1.1.1 / 8.8.8.8 in the `VpnService.Builder`).
 
 ## Usage
 
 1. Install the APK on your Android device
-2. Open the SimpleProxyVPN app
-3. Configure the server settings:
+2. Open the SimpleProxyVPN app — the profile list opens (no keyboard)
+3. Tap **+** to add a profile, or tap an existing row / the pencil to edit it
+4. Configure the profile:
+   - Name: Display name (defaults to the server IP when left empty)
    - Server IP: The IP address of your remote proxy server
-   - Server Port: The port of your remote proxy server (default: 7000)
-   - XOR Key: The XOR key in hexadecimal (default: AB)
-   - Password: The authentication password (default: P@ssw0rd)
-   - Local Proxy Port: Optional local proxy port (default: 9000)
-   - DNS: DNS server to use (default: 1.1.1.1)
-4. Tap "Start" to initiate the VPN connection
-5. Tap "Stop" to disconnect
+   - Server Port: The port of your remote proxy server
+   - XOR Key: The XOR key in hexadecimal
+   - Password: The authentication password
+   - Local Proxy Port: Optional local proxy port (saved, not used by the engine)
+   - DNS: DNS server to use (saved, not used by the engine)
+5. Tap **Save** to persist the profile. Edits are not saved automatically — going
+   back with unsaved changes asks to discard them
+6. Tap **Start** (or the play icon in the list) to initiate the VPN connection;
+   starting another profile stops the running one first. Grant the VPN permission
+   when prompted
+7. Tap **Stop** (or the stop icon) to disconnect. A running profile cannot be deleted
 
 ## Technical Details
 
@@ -285,6 +323,11 @@ The XOR encryption used in this application is for obfuscation purposes only and
 
 ## Testing Checklist
 
+- [ ] App opens on the profile list (no keyboard, no auto-saving)
+- [ ] Add / edit / delete a profile; name defaults to the server IP when empty
+- [ ] Going back with unsaved edits prompts to discard; Save / Start persist
+- [ ] Play/stop icons only for complete profiles; running profile is green
+- [ ] Starting a second profile stops the first; a running profile cannot be deleted
 - [ ] Verify "Auth OK" status upon connection
 - [ ] Ensure no routing loops occur for the VPS IP
 - [ ] Test browser functionality through the VPN

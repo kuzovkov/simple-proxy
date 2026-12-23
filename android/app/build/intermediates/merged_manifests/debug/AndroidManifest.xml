@@ -31,7 +31,8 @@
         android:theme="@style/Theme.SimpleProxyVPN" >
         <activity
             android:name="com.example.simpleproxyvpn.MainActivity"
-            android:exported="true" >
+            android:exported="true"
+            android:windowSoftInputMode="stateHidden" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

@@ -82,6 +82,10 @@ class SimpleProxyVpnService : VpnService() {
         sendBroadcast(intent)
     }
     
+    /** UI-only state query so MainActivity can reconcile the running
+     *  profile highlight after reopening; no effect on the tunnel. */
+    val isRunning: Boolean get() = vpnInterface != null
+
     private var vpnInterface: ParcelFileDescriptor? = null
     
     override fun onCreate() {

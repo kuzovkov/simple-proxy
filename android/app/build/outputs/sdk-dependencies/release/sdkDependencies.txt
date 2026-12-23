@@ -1051,6 +1051,7 @@ module_dependencies {
   dependency_index: 17
   dependency_index: 44
   dependency_index: 48
+  dependency_index: 55
 }
 repositories {
   maven_repo {

@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
-INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
-INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
-INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
+INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
+INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
+INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
 MERGED from [com.google.android.material:material:1.8.0] /home/user1/.gradle/caches/transforms-3/eba0abcfdf569c5ec1f1b5e3be2ad60b/transformed/material-1.8.0/AndroidManifest.xml:17:1-26:12
 MERGED from [androidx.constraintlayout:constraintlayout:2.1.4] /home/user1/.gradle/caches/transforms-3/0048526f799978d53c8838b69626f826/transformed/constraintlayout-2.1.4/AndroidManifest.xml:2:1-11:12
 MERGED from [androidx.appcompat:appcompat-resources:1.6.1] /home/user1/.gradle/caches/transforms-3/902bda61c99a6c8f4092b3028f6c7343/transformed/appcompat-resources-1.6.1/AndroidManifest.xml:17:1-22:12
@@ -16,6 +16,7 @@ MERGED from [androidx.legacy:legacy-support-core-utils:1.0.0] /home/user1/.gradl
 MERGED from [androidx.loader:loader:1.0.0] /home/user1/.gradle/caches/transforms-3/f0cd2140268ad88a6efad3ac05386ab8/transformed/loader-1.0.0/AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.lifecycle:lifecycle-viewmodel:2.5.1] /home/user1/.gradle/caches/transforms-3/205605b76180136cc8f42c99fdbd78ad/transformed/lifecycle-viewmodel-2.5.1/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate:2.5.1] /home/user1/.gradle/caches/transforms-3/dd7cfcb5a58d5491bfcb53900100245d/transformed/lifecycle-viewmodel-savedstate-2.5.1/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.recyclerview:recyclerview:1.1.0] /home/user1/.gradle/caches/transforms-3/74257452692e5c2c34a27252223c312c/transformed/recyclerview-1.1.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.emoji2:emoji2-views-helper:1.2.0] /home/user1/.gradle/caches/transforms-3/96e99f535981952eca70dcea7436f9a8/transformed/emoji2-views-helper-1.2.0/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:17:1-35:12
 MERGED from [androidx.drawerlayout:drawerlayout:1.1.1] /home/user1/.gradle/caches/transforms-3/e38ee089648600abdf2b1b34f81c65de/transformed/drawerlayout-1.1.1/AndroidManifest.xml:17:1-24:12
@@ -24,7 +25,6 @@ MERGED from [androidx.transition:transition:1.2.0] /home/user1/.gradle/caches/tr
 MERGED from [androidx.vectordrawable:vectordrawable-animated:1.1.0] /home/user1/.gradle/caches/transforms-3/2deddba07ed6cbf9631edbc4999ddc1a/transformed/vectordrawable-animated-1.1.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.vectordrawable:vectordrawable:1.1.0] /home/user1/.gradle/caches/transforms-3/9c163b3c0f223d55e9867cb5b985a609/transformed/vectordrawable-1.1.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.viewpager:viewpager:1.0.0] /home/user1/.gradle/caches/transforms-3/1b0dec12bf907a0ce71737e1bcb2c2d1/transformed/viewpager-1.0.0/AndroidManifest.xml:17:1-22:12
-MERGED from [androidx.recyclerview:recyclerview:1.1.0] /home/user1/.gradle/caches/transforms-3/74257452692e5c2c34a27252223c312c/transformed/recyclerview-1.1.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.customview:customview:1.1.0] /home/user1/.gradle/caches/transforms-3/711082ff04b262488c989f0a20113488/transformed/customview-1.1.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.core:core:1.9.0] /home/user1/.gradle/caches/transforms-3/43eeba27e46c0f9e8270c8e6a59600bf/transformed/core-1.9.0/AndroidManifest.xml:17:1-30:12
 MERGED from [androidx.core:core-ktx:1.9.0] /home/user1/.gradle/caches/transforms-3/e80bc102ae7b3ad78be9ca567c1ef740/transformed/core-ktx-1.9.0/AndroidManifest.xml:2:1-7:12
@@ -44,22 +44,22 @@ MERGED from [androidx.interpolator:interpolator:1.0.0] /home/user1/.gradle/cache
 MERGED from [androidx.documentfile:documentfile:1.0.0] /home/user1/.gradle/caches/transforms-3/f9b79652572637781f542df77a91d7cc/transformed/documentfile-1.0.0/AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.localbroadcastmanager:localbroadcastmanager:1.0.0] /home/user1/.gradle/caches/transforms-3/43551e7787504844afc94f958065b3d6/transformed/localbroadcastmanager-1.0.0/AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.print:print:1.0.0] /home/user1/.gradle/caches/transforms-3/a0ef88f649878603ab3d2e983b9bc7b1/transformed/print-1.0.0/AndroidManifest.xml:17:1-22:12
-INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
-INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
-INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
+INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
+INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
+INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
 	package
 		INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
 		INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
 	android:versionName
 		INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
 		INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
 	xmlns:tools
 		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:3:5-51
 	android:versionCode
 		INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-39:12
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:1-40:12
 		INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
 	xmlns:android
 		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:2:11-69
@@ -72,7 +72,7 @@ ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifes
 	android:name
 		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:6:22-74
 application
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:8:5-37:19
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:8:5-38:19
 MERGED from [com.google.android.material:material:1.8.0] /home/user1/.gradle/caches/transforms-3/eba0abcfdf569c5ec1f1b5e3be2ad60b/transformed/material-1.8.0/AndroidManifest.xml:24:5-20
 MERGED from [com.google.android.material:material:1.8.0] /home/user1/.gradle/caches/transforms-3/eba0abcfdf569c5ec1f1b5e3be2ad60b/transformed/material-1.8.0/AndroidManifest.xml:24:5-20
 MERGED from [androidx.constraintlayout:constraintlayout:2.1.4] /home/user1/.gradle/caches/transforms-3/0048526f799978d53c8838b69626f826/transformed/constraintlayout-2.1.4/AndroidManifest.xml:9:5-20
@@ -108,35 +108,37 @@ MERGED from [androidx.startup:startup-runtime:1.1.1] /home/user1/.gradle/caches/
 	android:dataExtractionRules
 		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:10:9-65
 activity#com.example.simpleproxyvpn.MainActivity
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:19:9-26:20
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:19:9-27:20
+	android:windowSoftInputMode
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:22:13-54
 	android:exported
 		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:21:13-36
 	android:name
 		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:20:13-41
 intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:22:13-25:29
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:23:13-26:29
 action#android.intent.action.MAIN
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:23:17-69
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:17-69
 	android:name
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:23:25-66
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:25-66
 category#android.intent.category.LAUNCHER
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:17-77
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:25:17-77
 	android:name
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:27-74
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:25:27-74
 service#com.example.simpleproxyvpn.SimpleProxyVpnService
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:28:9-35:19
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:29:9-36:19
 	android:exported
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:30:13-37
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:31:13-37
 	android:permission
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:31:13-69
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:32:13-69
 	android:name
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:29:13-50
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:30:13-50
 intent-filter#action:name:android.net.VpnService
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:32:13-34:29
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:33:13-35:29
 action#android.net.VpnService
-ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:33:17-65
+ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:34:17-65
 	android:name
-		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:33:25-62
+		ADDED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:34:25-62
 uses-sdk
 INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from /home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml
@@ -165,6 +167,8 @@ MERGED from [androidx.lifecycle:lifecycle-viewmodel:2.5.1] /home/user1/.gradle/c
 MERGED from [androidx.lifecycle:lifecycle-viewmodel:2.5.1] /home/user1/.gradle/caches/transforms-3/205605b76180136cc8f42c99fdbd78ad/transformed/lifecycle-viewmodel-2.5.1/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate:2.5.1] /home/user1/.gradle/caches/transforms-3/dd7cfcb5a58d5491bfcb53900100245d/transformed/lifecycle-viewmodel-savedstate-2.5.1/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate:2.5.1] /home/user1/.gradle/caches/transforms-3/dd7cfcb5a58d5491bfcb53900100245d/transformed/lifecycle-viewmodel-savedstate-2.5.1/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.recyclerview:recyclerview:1.1.0] /home/user1/.gradle/caches/transforms-3/74257452692e5c2c34a27252223c312c/transformed/recyclerview-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.recyclerview:recyclerview:1.1.0] /home/user1/.gradle/caches/transforms-3/74257452692e5c2c34a27252223c312c/transformed/recyclerview-1.1.0/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.emoji2:emoji2-views-helper:1.2.0] /home/user1/.gradle/caches/transforms-3/96e99f535981952eca70dcea7436f9a8/transformed/emoji2-views-helper-1.2.0/AndroidManifest.xml:5:5-44
 MERGED from [androidx.emoji2:emoji2-views-helper:1.2.0] /home/user1/.gradle/caches/transforms-3/96e99f535981952eca70dcea7436f9a8/transformed/emoji2-views-helper-1.2.0/AndroidManifest.xml:5:5-44
 MERGED from [androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:21:5-44
@@ -181,8 +185,6 @@ MERGED from [androidx.vectordrawable:vectordrawable:1.1.0] /home/user1/.gradle/c
 MERGED from [androidx.vectordrawable:vectordrawable:1.1.0] /home/user1/.gradle/caches/transforms-3/9c163b3c0f223d55e9867cb5b985a609/transformed/vectordrawable-1.1.0/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.viewpager:viewpager:1.0.0] /home/user1/.gradle/caches/transforms-3/1b0dec12bf907a0ce71737e1bcb2c2d1/transformed/viewpager-1.0.0/AndroidManifest.xml:20:5-44
 MERGED from [androidx.viewpager:viewpager:1.0.0] /home/user1/.gradle/caches/transforms-3/1b0dec12bf907a0ce71737e1bcb2c2d1/transformed/viewpager-1.0.0/AndroidManifest.xml:20:5-44
-MERGED from [androidx.recyclerview:recyclerview:1.1.0] /home/user1/.gradle/caches/transforms-3/74257452692e5c2c34a27252223c312c/transformed/recyclerview-1.1.0/AndroidManifest.xml:20:5-22:41
-MERGED from [androidx.recyclerview:recyclerview:1.1.0] /home/user1/.gradle/caches/transforms-3/74257452692e5c2c34a27252223c312c/transformed/recyclerview-1.1.0/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.customview:customview:1.1.0] /home/user1/.gradle/caches/transforms-3/711082ff04b262488c989f0a20113488/transformed/customview-1.1.0/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.customview:customview:1.1.0] /home/user1/.gradle/caches/transforms-3/711082ff04b262488c989f0a20113488/transformed/customview-1.1.0/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.core:core:1.9.0] /home/user1/.gradle/caches/transforms-3/43eeba27e46c0f9e8270c8e6a59600bf/transformed/core-1.9.0/AndroidManifest.xml:20:5-44

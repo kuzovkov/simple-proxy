@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SimpleProxyVPN</string>
+    <string name="configurations_title">Configurations</string>
+    <string name="no_profiles">No profiles yet.\nTap + to add one.</string>
+    <string name="add_profile">Add profile</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="delete_profile">Delete profile</string>
+    <string name="start_profile">Start profile</string>
+    <string name="stop_profile">Stop profile</string>
+    <string name="play_stop">Start / stop profile</string>
+    <string name="back_to_profiles">Back to profiles</string>
+    <string name="new_profile">New profile</string>
+    <string name="profile_name_hint">Profile name (default: server IP)</string>
+    <string name="save_button">Save</string>
     <string name="server_ip_hint">Server IP (e.g., 127.0.0.1)</string>
     <string name="server_port_hint">Server Port (e.g., 7000)</string>
     <string name="xor_key_hint">XOR Key (hex, e.g., AB)</string>
@@ -14,4 +26,11 @@
     <string name="status_running">Status: Running</string>
     <string name="status_error">Status: Error</string>
     <string name="logs_label">Connection Logs</string>
+    <string name="delete_confirm_title">Delete profile?</string>
+    <string name="delete_confirm_message">Delete \"%1$s\"? This cannot be undone.</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_message">The profile has unsaved changes. Discard them and return to the list?</string>
+    <string name="saved">Profile saved</string>
+    <string name="fill_required_fields">Please fill all required fields</string>
+    <string name="running_profile_cannot_be_deleted">Stop the running profile before deleting it</string>
 </resources>

@@ -160,8 +160,11 @@ Device apps ──all TCP──► TUN fd (VpnService, 10.66.0.2/32, MTU 1360)
 
 | File | Role |
 |------|------|
-| `android/app/src/main/java/.../MainActivity.kt` | Settings UI (server IP/port, XOR hex, password), SharedPreferences, Start/Stop, log view via broadcasts |
-| `android/app/src/main/java/.../SimpleProxyVpnService.kt` | `VpnService` foreground service; builds the TUN interface, loads both `.so`s, hosts the `protectSocket(fd)` callback |
+| `android/app/src/main/java/.../MainActivity.kt` | Two-screen UI: profile list (`activity_main.xml`) + profile form (`activity_profile.xml`, fields + logs). Saves only on Save/Start; Start of another profile stops the running one; running profile cannot be deleted |
+| `android/app/src/main/java/.../Profile.kt` | Profile model (name, server IP/port, XOR key, password, local proxy port, DNS); `isComplete()` gates the list play/stop icon |
+| `android/app/src/main/java/.../ProfileStore.kt` | Profiles as JSON (`PROFILES_JSON`) + `ACTIVE_PROFILE_ID` in `SimpleProxyPrefs`; migrates legacy single-config keys on first run |
+| `android/app/src/main/java/.../ProfileAdapter.kt` | RecyclerView adapter: row tap / pencil open the form, play/stop for complete profiles, green highlight for the active profile |
+| `android/app/src/main/java/.../SimpleProxyVpnService.kt` | `VpnService` foreground service; builds the TUN interface, loads both `.so`s, hosts the `protectSocket(fd)` callback; UI-only `isRunning` getter |
 | `android/app/src/main/jni/simpleproxy_vpn.c` | Thin JNI shim: keeps JVM refs, registers `wrapper_protect` via `setProtectCallback()`, ferries config + TUN fd to Go (`setTunnelConfig`/`StartEngine`/`StopEngine`) |
 | `android/bridge/bridge.go` | Go engine: `fdbased` TUN device, `core.CreateStack`, `xorProxy` (`dialTunnel`, `xorConn`), `dnsOverTCPConn` DNS bridge |
 | `android/bridge/native.c` / `native.h` | C layer compiled into the bridge: `setProtectCallback` (fn ptr in a C global), `goBridgeProtect` trampoline, `goBridgeLog` (logcat tag `SimpleProxyBridge`) |
@@ -192,6 +195,13 @@ Key design points:
   binaries now.
 - **Server address flexibility**: `cfgServerIP` goes into `net.Dial`, so the VPS field accepts
   hostnames and IPv6 too (the old C engine was IPv4-only).
+- **Profile UI** (spec: `.tasks/android/interface.md`): the entry screen is a profile list
+  (v2rayNG-style), not the form — no keyboard on launch (`windowSoftInputMode="stateHidden"`,
+  no programmatic focus). Form edits are written to `ProfileStore` only on Save or Start;
+  back with dirty fields asks to discard. Profile name defaults to the server host when
+  empty. The running profile is green in the list and cannot be deleted; starting a
+  different profile issues STOP first. Theme is `NoActionBar` DayNight (custom header with
+  back arrow / add button).
 
 ### Build / install / debug
 
@@ -199,8 +209,8 @@ Key design points:
 cd android
 ./build_bridge.sh   # REQUIRED after any bridge.go/native.c edit — Gradle never builds Go code.
                     # Needs Go 1.27 (GOROOT=/home/user1/go-sdk) + NDK 23.1.7779620.
-JAVA_HOME=<jdk11> /path/to/gradle-7.5/bin/gradle assembleDebug    # AGP 7.4.2 requires JDK 11
-JAVA_HOME=<jdk11> /path/to/gradle-7.5/bin/gradle assembleRelease  # signed with app/release.keystore
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleDebug    # AGP 7.4.2 requires JDK 11
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 ~/tools/gradle-7.5/bin/gradle assembleRelease  # signed with app/release.keystore
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb logcat -s SimpleProxyBridge:V SimpleProxyVPN:V SimpleProxyVpnService:V AndroidRuntime:E
 ```
@@ -226,8 +236,12 @@ Full instructions (SDK paths, ADB workflow, testing checklist) are in `android/R
   tun2socks' 60 s session timeout.
 - `tun_fd` is owned by Kotlin: `stopNativeEngine()` must NOT close it (historical double-close
   bug with `vpnInterface.close()` in `SimpleProxyVpnService.stopVpn()`).
-- The UI "Local Proxy Port" and "DNS" fields are saved to SharedPreferences but never reach the
-  engine (DNS servers are hardcoded to 1.1.1.1/8.8.8.8 in the `VpnService.Builder`).
+- The UI "Local Proxy Port" and "DNS" fields (per profile, in `PROFILES_JSON`) are saved but
+  never reach the engine (DNS servers are hardcoded to 1.1.1.1/8.8.8.8 in the `VpnService.Builder`).
+- Material Components 1.8 has no `colorOnSurfaceVariant` (Material 3 only) — using it in a
+  layout crashes inflation; use `@color/secondary_text` with a `values-night` variant instead.
+  Icon tints: header buttons use `?attr/colorOnSurface`, row buttons use explicit white
+  (rows keep dark backgrounds in both themes).
 - Release signing credentials are committed in `android/app/build.gradle` and
   `android/app/release.keystore` (test-only keystore; never reuse for anything real).
 - The manifest declares `FOREGROUND_SERVICE` but no `foregroundServiceType`; if targetSdk is ever

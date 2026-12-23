@@ -29,7 +29,7 @@
 18-->[androidx.core:core:1.9.0] /home/user1/.gradle/caches/transforms-3/43eeba27e46c0f9e8270c8e6a59600bf/transformed/core-1.9.0/AndroidManifest.xml:26:22-94
 19
 20    <application
-20-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:8:5-37:19
+20-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:8:5-38:19
 21        android:allowBackup="true"
 21-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:9:9-35
 22        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
@@ -50,60 +50,62 @@
 30        android:theme="@style/Theme.SimpleProxyVPN" >
 30-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:16:9-52
 31        <activity
-31-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:19:9-26:20
+31-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:19:9-27:20
 32            android:name="com.example.simpleproxyvpn.MainActivity"
 32-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:20:13-41
-33            android:exported="true" >
+33            android:exported="true"
 33-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:21:13-36
-34            <intent-filter>
-34-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:22:13-25:29
-35                <action android:name="android.intent.action.MAIN" />
-35-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:23:17-69
-35-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:23:25-66
-36
-37                <category android:name="android.intent.category.LAUNCHER" />
-37-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:17-77
-37-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:27-74
-38            </intent-filter>
-39        </activity>
-40
-41        <service
-41-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:28:9-35:19
-42            android:name="com.example.simpleproxyvpn.SimpleProxyVpnService"
-42-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:29:13-50
-43            android:exported="false"
-43-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:30:13-37
-44            android:permission="android.permission.BIND_VPN_SERVICE" >
-44-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:31:13-69
-45            <intent-filter>
-45-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:32:13-34:29
-46                <action android:name="android.net.VpnService" />
-46-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:33:17-65
-46-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:33:25-62
-47            </intent-filter>
-48        </service>
-49
-50        <provider
-50-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:24:9-32:20
-51            android:name="androidx.startup.InitializationProvider"
-51-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:25:13-67
-52            android:authorities="com.example.simpleproxyvpn.androidx-startup"
-52-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:26:13-68
-53            android:exported="false" >
-53-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:27:13-37
-54            <meta-data
-54-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:29:13-31:52
-55                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-55-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:30:17-75
-56                android:value="androidx.startup" />
-56-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:31:17-49
-57            <meta-data
-57-->[androidx.lifecycle:lifecycle-process:2.4.1] /home/user1/.gradle/caches/transforms-3/8af27606e6293b3b18c49e9b214e0d7e/transformed/lifecycle-process-2.4.1/AndroidManifest.xml:31:13-33:52
-58                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-58-->[androidx.lifecycle:lifecycle-process:2.4.1] /home/user1/.gradle/caches/transforms-3/8af27606e6293b3b18c49e9b214e0d7e/transformed/lifecycle-process-2.4.1/AndroidManifest.xml:32:17-78
-59                android:value="androidx.startup" />
-59-->[androidx.lifecycle:lifecycle-process:2.4.1] /home/user1/.gradle/caches/transforms-3/8af27606e6293b3b18c49e9b214e0d7e/transformed/lifecycle-process-2.4.1/AndroidManifest.xml:33:17-49
-60        </provider>
-61    </application>
-62
-63</manifest>
+34            android:windowSoftInputMode="stateHidden" >
+34-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:22:13-54
+35            <intent-filter>
+35-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:23:13-26:29
+36                <action android:name="android.intent.action.MAIN" />
+36-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:17-69
+36-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:24:25-66
+37
+38                <category android:name="android.intent.category.LAUNCHER" />
+38-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:25:17-77
+38-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:25:27-74
+39            </intent-filter>
+40        </activity>
+41
+42        <service
+42-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:29:9-36:19
+43            android:name="com.example.simpleproxyvpn.SimpleProxyVpnService"
+43-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:30:13-50
+44            android:exported="false"
+44-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:31:13-37
+45            android:permission="android.permission.BIND_VPN_SERVICE" >
+45-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:32:13-69
+46            <intent-filter>
+46-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:33:13-35:29
+47                <action android:name="android.net.VpnService" />
+47-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:34:17-65
+47-->/home/user1/projects/simple-proxy/android/app/src/main/AndroidManifest.xml:34:25-62
+48            </intent-filter>
+49        </service>
+50
+51        <provider
+51-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:24:9-32:20
+52            android:name="androidx.startup.InitializationProvider"
+52-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:25:13-67
+53            android:authorities="com.example.simpleproxyvpn.androidx-startup"
+53-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:26:13-68
+54            android:exported="false" >
+54-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:27:13-37
+55            <meta-data
+55-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:29:13-31:52
+56                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+56-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:30:17-75
+57                android:value="androidx.startup" />
+57-->[androidx.emoji2:emoji2:1.2.0] /home/user1/.gradle/caches/transforms-3/f5bce95adc2736b0739e9bbfa23aa81b/transformed/emoji2-1.2.0/AndroidManifest.xml:31:17-49
+58            <meta-data
+58-->[androidx.lifecycle:lifecycle-process:2.4.1] /home/user1/.gradle/caches/transforms-3/8af27606e6293b3b18c49e9b214e0d7e/transformed/lifecycle-process-2.4.1/AndroidManifest.xml:31:13-33:52
+59                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+59-->[androidx.lifecycle:lifecycle-process:2.4.1] /home/user1/.gradle/caches/transforms-3/8af27606e6293b3b18c49e9b214e0d7e/transformed/lifecycle-process-2.4.1/AndroidManifest.xml:32:17-78
+60                android:value="androidx.startup" />
+60-->[androidx.lifecycle:lifecycle-process:2.4.1] /home/user1/.gradle/caches/transforms-3/8af27606e6293b3b18c49e9b214e0d7e/transformed/lifecycle-process-2.4.1/AndroidManifest.xml:33:17-49
+61        </provider>
+62    </application>
+63
+64</manifest>

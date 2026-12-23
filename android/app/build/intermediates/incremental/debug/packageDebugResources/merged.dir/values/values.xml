@@ -4,24 +4,44 @@
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
+    <color name="secondary_text">#5F6368</color>
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
     <color name="white">#FFFFFFFF</color>
+    <string name="add_profile">Add profile</string>
     <string name="app_name">SimpleProxyVPN</string>
+    <string name="back_to_profiles">Back to profiles</string>
+    <string name="configurations_title">Configurations</string>
+    <string name="delete_confirm_message">Delete \"%1$s\"? This cannot be undone.</string>
+    <string name="delete_confirm_title">Delete profile?</string>
+    <string name="delete_profile">Delete profile</string>
+    <string name="discard_changes_message">The profile has unsaved changes. Discard them and return to the list?</string>
+    <string name="discard_changes_title">Discard changes?</string>
     <string name="dns_hint">DNS Server (e.g., 1.1.1.1)</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="fill_required_fields">Please fill all required fields</string>
     <string name="local_proxy_port_hint">Local Proxy Port (e.g., 9000)</string>
     <string name="logs_label">Connection Logs</string>
+    <string name="new_profile">New profile</string>
+    <string name="no_profiles">No profiles yet.\nTap + to add one.</string>
     <string name="password_hint">Password</string>
+    <string name="play_stop">Start / stop profile</string>
+    <string name="profile_name_hint">Profile name (default: server IP)</string>
+    <string name="running_profile_cannot_be_deleted">Stop the running profile before deleting it</string>
+    <string name="save_button">Save</string>
+    <string name="saved">Profile saved</string>
     <string name="server_ip_hint">Server IP (e.g., 127.0.0.1)</string>
     <string name="server_port_hint">Server Port (e.g., 7000)</string>
     <string name="start_button">Start</string>
+    <string name="start_profile">Start profile</string>
     <string name="status_connecting">Status: Connecting...</string>
     <string name="status_disconnected">Status: Disconnected</string>
     <string name="status_error">Status: Error</string>
     <string name="status_running">Status: Running</string>
     <string name="stop_button">Stop</string>
+    <string name="stop_profile">Stop profile</string>
     <string name="xor_key_hint">XOR Key (hex, e.g., AB)</string>
-    <style name="Theme.SimpleProxyVPN" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+    <style name="Theme.SimpleProxyVPN" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         
         <item name="colorPrimary">@color/purple_500</item>
         <item name="colorPrimaryVariant">@color/purple_700</item>

@@ -1,5 +1,9 @@
 [
     {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_stop.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_stop.xml"
+    },
+    {
         "merged": "com.example.simpleproxyvpn.app-merged_res-29:/xml_backup_rules.xml.flat",
         "source": "com.example.simpleproxyvpn.app-main-30:/xml/backup_rules.xml"
     },
@@ -8,8 +12,44 @@
         "source": "com.example.simpleproxyvpn.app-main-30:/xml/data_extraction_rules.xml"
     },
     {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_bg_profile.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/bg_profile.xml"
+    },
+    {
         "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_launcher_foreground.xml.flat",
         "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_delete.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_delete.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_add.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_add.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_edit.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_edit.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/layout_item_profile.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/layout/item_profile.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_arrow_back.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_arrow_back.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/layout_activity_profile.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/layout/activity_profile.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_bg_profile_active.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/bg_profile_active.xml"
+    },
+    {
+        "merged": "com.example.simpleproxyvpn.app-merged_res-29:/drawable_ic_play_arrow.xml.flat",
+        "source": "com.example.simpleproxyvpn.app-main-30:/drawable/ic_play_arrow.xml"
     },
     {
         "merged": "com.example.simpleproxyvpn.app-merged_res-29:/layout_activity_main.xml.flat",
