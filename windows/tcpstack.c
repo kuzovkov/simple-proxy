@@ -573,7 +573,13 @@ void tstack_packet_tcp(const BYTE *pkt, SIZE_T len) {
     if (ipHl < 20 || len < ipHl) return;
     ipTotal = be16(ip + 2);
     if (ipTotal > len) ipTotal = len;
-    if (((ip[6] & 0x20) != 0) || be16(ip + 6) != 0) return; /* фрагменты не поддерживаем */
+    /* Фрагменты не поддерживаем: MF=1 или offset!=0. ВНИМАНИЕ: DF — НЕ фрагмент!
+     * Windows ставит DF на ВСЕ обычные пакеты, проверка «be16(ip+6)!=0» без маски
+     * битов флагов дропала их все — сеть полностью пропадала в TUN-режиме. */
+    {
+        uint16_t frag = be16(ip + 6); /* биты: b14=DF, b13=MF, b12..0=offset */
+        if ((frag & 0x2000) != 0 || (frag & 0x1FFF) != 0) return;
+    }
     if (ipTotal < ipHl + 20) return;
 
     tc = ip + ipHl;
@@ -594,6 +600,16 @@ void tstack_packet_tcp(const BYTE *pkt, SIZE_T len) {
     s = find_session(appIp, appPort, dstIp, dstPort);
     if (!s) {
         if ((flags & FL_SYN) && !(flags & FL_ACK)) {
+            static LONG synCount = 0;
+            LONG n = InterlockedIncrement(&synCount);
+            if (n <= 5 || n % 25 == 0) {
+                char hs[48];
+                wchar_t whs[96];
+                ip_to_str(dstIp, hs, sizeof(hs));
+                utf8_to_utf16(hs, whs, 96);
+                logw(L"TUN: SYN от приложения -> %s:%u, сессий всего: %d",
+                     whs, (unsigned)dstPort, (int)n);
+            }
             start_session(ip, tc);
         } else if (!(flags & FL_RST)) {
             /* мусор без сессии -> RST, чтобы приложение не висело */

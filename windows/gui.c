@@ -42,6 +42,7 @@ enum {
     IDC_F_PASS = 2015,
     IDC_F_MODE_HTTP = 2016,
     IDC_F_MODE_TUN = 2017,
+    IDC_F_PWSHOW = 2019,      /* вне диапазона 2016..2017 (CheckRadioButton) */
     IDC_F_SAVE = 2020,
     IDC_F_START = 2021,
     IDC_F_STOP = 2022,
@@ -64,6 +65,7 @@ static HWND g_hList = NULL;
 static HWND g_hForm = NULL;
 static char g_formId[40] = "";     /* id профиля в форме ('' = новый) */
 static BOOL g_formDirty = FALSE;
+static BOOL g_passShown = FALSE;   /* пароль открыт (кнопка Aa) */
 static HFONT g_font = NULL, g_fontBig = NULL;
 
 /* ---------------- утилиты GUI ---------------- */
@@ -378,6 +380,9 @@ static void form_fill_from_profile(const Profile *p, BOOL isNew) {
         g_formId[0] = '\0';
         SetWindowTextW(GetDlgItem(g_hForm, IDC_F_TITLE), isNew ? L"Новый профиль" : L"Профиль");
     }
+    /* при каждом открытии формы пароль снова скрыт */
+    g_passShown = FALSE;
+    SendMessageW(GetDlgItem(g_hForm, IDC_F_PASS), EM_SETPASSWORDCHAR, (WPARAM)'*', 0);
     g_formDirty = FALSE;
 }
 
@@ -419,7 +424,8 @@ static int form_collect(Profile *out, BOOL isNew, wchar_t *err, size_t errc) {
         p.localPort = (uint16_t)v;
     }
     text_utf8(GetDlgItem(g_hForm, IDC_F_PASS), p.password, sizeof(p.password));
-    p.mode = (SendDlgItemMessageW(g_hForm, IDC_F_MODE_TUN, BM_GETCHECK, 0, 0) == BST_CHECKED)
+    p.mode = (SendDlgItemMessageW(g_hForm, IDC_F_MODE_HTTP, BM_GETCHECK, 0, 0) != BST_CHECKED &&
+              SendDlgItemMessageW(g_hForm, IDC_F_MODE_TUN, BM_GETCHECK, 0, 0) == BST_CHECKED)
                  ? SP_MODE_TUN : SP_MODE_HTTP;
 
     if (!p.serverIp[0]) { wcscpy_s(err, errc, L"Не заполнен сервер"); return -1; }
@@ -538,7 +544,8 @@ static LRESULT CALLBACK FormProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             { IDC_F_MODE_HTTP, L"HTTP CONNECT only", 216, 162, 160, 26, 2 },
             { IDC_F_MODE_TUN,  L"TUN (Wintun)",      380, 162, 160, 26, 2 },
             { 0,           L"\x041f\x0430\x0440\x043e\x043b\x044c", 16, 220, 100, 18, 3 },
-            { IDC_F_PASS,  L"",                      16, 240, 524, 24, 4 },
+            { IDC_F_PASS,  L"",                      16, 240, 440, 24, 4 },
+            { IDC_F_PWSHOW, L"Aa",                   468, 239, 72, 26, 0 },
             { IDC_F_SAVE,  L"\x0421\x043e\x0445\x0440\x0430\x043d\x0438\x0442\x044c", 16, 282, 110, 30, 0 },
             { IDC_F_START, L"\x0417\x0430\x043f\x0443\x0441\x0442\x0438\x0442\x044c",   134, 282, 110, 30, 0 },
             { IDC_F_STOP,  L"\x041e\x0441\x0442\x0430\x043d\x043e\x0432\x0438\x0442\x044c", 252, 282, 110, 30, 0 },
@@ -562,16 +569,24 @@ static LRESULT CALLBACK FormProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             default: cls = L"EDIT"; style = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL |
                                            ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL; break;
             }
-            CreateWindowExW(0, cls, c[i].text, style | WS_GROUP,
-                            c[i].x, c[i].y, c[i].w, c[i].hh,
-                            h, (HMENU)(INT_PTR)c[i].id, GetModuleHandleW(NULL), NULL);
+            /* WS_GROUP ТОЛЬКО на начале групп: иначе каждый радиокнопка — сама
+             * себе группа и не снимает соседа (баг переключателя режима) */
+            {
+                DWORD grp = (c[i].id == IDC_F_NAME || c[i].id == IDC_F_MODE_HTTP ||
+                             c[i].id == IDC_F_PASS || c[i].id == IDC_F_SAVE) ? WS_GROUP : 0;
+                CreateWindowExW(0, cls, c[i].text, style | grp,
+                                c[i].x, c[i].y, c[i].w, c[i].hh,
+                                h, (HMENU)(INT_PTR)c[i].id, GetModuleHandleW(NULL), NULL);
+            }
         }
         return 0;
     }
     case WM_CTLCOLORSTATIC: {
         HDC dc = (HDC)wp;
-        SetBkMode(dc, TRANSPARENT);
-        return (LRESULT)GetStockObject(NULL_BRUSH);
+        SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
+        /* возвращаем реальный brush фона: NULL_BRUSH не стирал старый текст
+         * STATIC и строка статуса рисовалась поверх предыдущей */
+        return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
     }
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -589,6 +604,15 @@ static LRESULT CALLBACK FormProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case IDC_F_START: form_start(); return 0;
         case IDC_F_STOP: form_stop(); return 0;
         case IDC_F_CLEAR: clear_log_view(); return 0;
+        case IDC_F_PWSHOW: {
+            HWND ed = GetDlgItem(h, IDC_F_PASS);
+            g_passShown = !g_passShown;
+            SendMessageW(ed, EM_SETPASSWORDCHAR,
+                         (WPARAM)(g_passShown ? (wchar_t)0 : (wchar_t)'*'), 0);
+            InvalidateRect(ed, NULL, TRUE);
+            UpdateWindow(ed);
+            return 0;
+        }
         default:
             if (HIWORD(wp) == EN_CHANGE && g_hForm == h) {
                 int id = LOWORD(wp);
@@ -713,6 +737,11 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (st) MoveWindow(st, 8, hh - 30, w - 16, 22, TRUE);
         }
         return 0;
+    }
+    case WM_CTLCOLORSTATIC: {
+        HDC dc = (HDC)wp;
+        SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
+        return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
     }
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_ADD) { open_form(-1); return 0; }

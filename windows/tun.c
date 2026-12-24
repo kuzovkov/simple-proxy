@@ -20,8 +20,11 @@
 
 #define TUN_ADAPTER_NAME L"SimpleProxy"
 #define TUN_IP_HOST      0x0A420002u  /* 10.66.0.2, host order */
-#define TUN_GW_HOST      0x0A420001u  /* 10.66.0.1 */
-#define TUN_PREFIX_LEN   24
+/* /32, НЕ /24: wintun — L3-драйвер без ARP, адрес-«шлюз» из подсети никогда
+ * не разрешился бы (unicast уходил в blackhole — симптом «пропала сеть»).
+ * Default-маршрут добавляется on-link: NextHop 0.0.0.0 + InterfaceIndex,
+ * как это делает wireguard-windows. */
+#define TUN_PREFIX_LEN   32
 #define TUN_MTU          1360
 #define TUN_SESSION_CAP  0x40000
 #define TUN_JOURNAL      L"session.journal"
@@ -276,34 +279,92 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
     NET_IFINDEX phyIdx = 0;
     char vpsIp[64];
 
-    /* 1. адрес 10.66.0.2/24 */
+    /* 1. адрес 10.66.0.2/24. На Win10 SetUnicastIpAddressEntry иногда
+     * возвращает 0x57 (ERROR_INVALID_PARAMETER) даже для корректной строки —
+     * тогда назначаем адрес через netsh (как DNS), это надёжно. */
     memset(&uniRow, 0, sizeof(uniRow));
+    uniRow.InterfaceLuid = g_luid;
+    uniRow.InterfaceIndex = g_ifIndex;
     InitializeUnicastIpAddressEntry(&uniRow);
     uniRow.InterfaceLuid = g_luid;
+    uniRow.InterfaceIndex = g_ifIndex;
     uniRow.Address.si_family = AF_INET;
     uniRow.Address.Ipv4.sin_addr.S_un.S_addr = htonl(TUN_IP_HOST);
     uniRow.OnLinkPrefixLength = TUN_PREFIX_LEN;
     uniRow.SkipAsSource = FALSE;
+    uniRow.DadState = IpDadStatePreferred;
+    uniRow.PreferredLifetime = 0xFFFFFFFFul;
+    uniRow.ValidLifetime = 0xFFFFFFFFul;
     st = SetUnicastIpAddressEntry(&uniRow);
     if (st != NO_ERROR) {
-        if (err && errc) _snwprintf(err, errc, L"SetUnicastIpAddressEntry: 0x%08x", (unsigned)st);
-        return FALSE;
+        int attempt, rc = -1;
+        char ipStr[40], maskStr[40];
+        wchar_t wip[64], wmask[64], wcmd[256];
+        struct in_addr a;
+        ULONG m = (TUN_PREFIX_LEN >= 32) ? 0xFFFFFFFFul
+                  : (TUN_PREFIX_LEN == 0 ? 0ul : (0xFFFFFFFFul << (32 - TUN_PREFIX_LEN)));
+        logw(L"SetUnicastIpAddressEntry: 0x%08x — пробую назначить адрес через netsh",
+             (unsigned)st);
+        a.S_un.S_addr = htonl(TUN_IP_HOST);
+        strncpy(ipStr, inet_ntoa(a), sizeof(ipStr) - 1); ipStr[sizeof(ipStr) - 1] = '\0';
+        a.S_un.S_addr = htonl(m);
+        strncpy(maskStr, inet_ntoa(a), sizeof(maskStr) - 1); maskStr[sizeof(maskStr) - 1] = '\0';
+        utf8_to_utf16(ipStr, wip, 64);
+        utf8_to_utf16(maskStr, wmask, 64);
+        _snwprintf(wcmd, 256, L"netsh interface ip add address name=\"%s\" %s %s",
+                   TUN_ADAPTER_NAME, wip, wmask);
+        for (attempt = 0; attempt < 4 && rc != 0; ++attempt) {
+            rc = run_hidden_cmd(wcmd, 15000);
+            if (rc != 0) Sleep(400);
+        }
+        if (rc != 0) {
+            if (err && errc)
+                _snwprintf(err, errc, L"SetUnicastIpAddressEntry: 0x%08x (netsh rc=%d)",
+                           (unsigned)st, rc);
+            return FALSE;
+        }
+        logw(L"Адрес %s/%u назначен через netsh", wip, (unsigned)TUN_PREFIX_LEN);
     }
 
-    /* 2. metric 1 + MTU 1360 */
-    memset(&ifRow, 0, sizeof(ifRow));
-    ifRow.Family = AF_INET;
-    ifRow.InterfaceLuid = g_luid;
-    st = GetIpInterfaceEntry(&ifRow);
-    if (st == NO_ERROR) {
-        ifRow.UseAutomaticMetric = FALSE;
-        ifRow.Metric = 1;
-        ifRow.NlMtu = TUN_MTU;
-        st = SetIpInterfaceEntry(&ifRow);
-        if (st != NO_ERROR)
-            logw(L"SetIpInterfaceEntry (metric/MTU): 0x%08x — продолжаю", (unsigned)st);
-    } else {
-        logw(L"GetIpInterfaceEntry: 0x%08x — metric/MTU не настроены", (unsigned)st);
+    /* 2. metric 1 + MTU 1360. Низкий metric обязателен: без него on-link
+     * default проигрывает маршруту физического адаптера и трафик в TUN не
+     * идёт. На части Win10 SetIpInterfaceEntry возвращает 0x57 — netsh fallback. */
+    {
+        BOOL ifCfgOk = FALSE;
+        int attempt, rc = -1;
+        memset(&ifRow, 0, sizeof(ifRow));
+        ifRow.Family = AF_INET;
+        ifRow.InterfaceLuid = g_luid;
+        st = GetIpInterfaceEntry(&ifRow);
+        if (st == NO_ERROR) {
+            ifRow.UseAutomaticMetric = FALSE;
+            ifRow.Metric = 1;
+            ifRow.NlMtu = TUN_MTU;
+            st = SetIpInterfaceEntry(&ifRow);
+            ifCfgOk = (st == NO_ERROR);
+            if (!ifCfgOk)
+                logw(L"SetIpInterfaceEntry (metric/MTU): 0x%08x — пробую через netsh",
+                     (unsigned)st);
+        } else {
+            logw(L"GetIpInterfaceEntry: 0x%08x — metric/MTU через netsh", (unsigned)st);
+        }
+        if (!ifCfgOk) {
+            for (attempt = 0; attempt < 4 && rc != 0; ++attempt) {
+                rc = run_hidden_cmd(
+                    L"netsh interface ipv4 set interface name=\"SimpleProxy\" metric=1 store=active",
+                    15000);
+                if (rc != 0) Sleep(400);
+            }
+            if (run_hidden_cmd(
+                    L"netsh interface ipv4 set subinterface name=\"SimpleProxy\" "
+                    L"mtu=1360 store=active", 15000) != 0)
+                logw(L"netsh mtu=1360 не применился — оставлен MTU адаптера по умолчанию");
+            if (rc != 0)
+                logw(L"ВАЖНО: metric адаптера не понижен (netsh rc=%d) — TUN-маршрут "
+                     L"может проигрывать физическому, трафик не пойдёт в туннель", rc);
+            else
+                logw(L"Metric=1 на TUN-адаптере через netsh");
+        }
     }
 
     journal_write_line("A SimpleProxy");
@@ -311,10 +372,13 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
     /* 3. найти исходный шлюз ДО добавления своего default-маршрута */
     BOOL haveGw = find_default_v4(g_ifIndex, gwOrig, sizeof(gwOrig), &phyIdx);
 
-    /* 4. default-маршрут через TUN */
-    st = add_route_v4("0.0.0.0", 0, "10.66.0.1", g_ifIndex, 0);
+    /* 4. default-маршрут через TUN. NextHop 0.0.0.0 = on-link к интерфейсу:
+     * «шлюз из подсети» на wintun использовать нельзя — ARP не отвечает никто. */
+    st = add_route_v4("0.0.0.0", 0, "0.0.0.0", g_ifIndex, 0);
     if (st != NO_ERROR)
         logw(L"Добавление default-маршрута через TUN: 0x%08x", (unsigned)st);
+    else
+        logw(L"Default-маршрут on-link через TUN добавлен (metric адаптера решает выбор)");
 
     /* 5. ОБЯЗАТЕЛЬНЫЙ исключающий маршрут до VPS через исходный шлюз (антипетля) */
     strncpy(vpsIp, g_tunProfile.serverIp, sizeof(vpsIp) - 1);
@@ -537,7 +601,9 @@ static void dispatch_packet(const BYTE *pkt, SIZE_T len) {
     if (len < 20 || (pkt[0] >> 4) != 4) return;
     ipHl = (SIZE_T)(pkt[0] & 0x0F) * 4;
     if (ipHl < 20 || len < ipHl + 8) return;
-    if (((pkt[6] & 0x20) != 0) || ((pkt[6] & 0x1F) != 0) || pkt[7] != 0) return; /* фрагменты */
+    /* Фрагменты (MF или offset) не поддерживаем. DF (бит 0x40) — НЕ фрагмент:
+     * Windows ставит DF на все обычные пакеты, дропать по нему нельзя. */
+    if (((pkt[6] & 0x20) != 0) || ((pkt[6] & 0x1F) != 0) || pkt[7] != 0) return;
     proto = pkt[9];
 
     switch (proto) {
@@ -556,6 +622,14 @@ static void dispatch_packet(const BYTE *pkt, SIZE_T len) {
         } else payloadLen = 0;
 
         if (dport == 53 && payloadLen > 0) {
+            static LONG dnsGot = 0;
+            LONG g = InterlockedIncrement(&dnsGot);
+            if (g <= 3 || g % 100 == 0) {
+                uint32_t d = ntohl(*(const uint32_t *)(pkt + 16));
+                logw(L"TUN: DNS-запрос от приложения к %u.%u.%u.%u:53 (#%d)",
+                     (unsigned)((d >> 24) & 0xff), (unsigned)((d >> 16) & 0xff),
+                     (unsigned)((d >> 8) & 0xff), (unsigned)(d & 0xff), (int)g);
+            }
             dns_enqueue(pkt, udpOff, payloadOff, payloadLen);
         } else {
             LONG d = InterlockedIncrement(&udpDrops);

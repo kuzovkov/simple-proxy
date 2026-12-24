@@ -266,6 +266,11 @@ GDI-drawn icons, no exotic glyphs (←/▶/→ render as tofu without Segoe UI S
 `android/bridge/bridge.go`, and `windows/proto.c` (`sp_dial()`/`sp_relay()`) — protocol edits must
 be mirrored in all of them.
 
+TUN pitfall (fixed 2026-12): a fragment check must not test the raw flags+offset field — Windows
+sets DF on every unicast packet, so `be16(ip+6)!=0` silently drops ALL traffic (symptom: TUN up,
+routes fine, only IGMP/mDNS reach the reader, complete network blackhole). Test MF (0x2000) and
+fragment offset (0x1FFF) only; DF (0x4000) is a normal packet.
+
 Wine smoke test: `wine build/simpleproxy_win.exe` (no wintun.dll — HTTP mode fully testable, TUN
 must be tested on real Windows). `pkill`/`pgrep` patterns matching `simpleproxy_win` also match the
 `bash -c 'wine build/simpleproxy_win.exe'` wrapper — filter with `grep -v bash`.
