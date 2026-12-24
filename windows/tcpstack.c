@@ -2,8 +2,8 @@
  * tcpstack.c — минимальный TCP-стек поверх TUN (см. tcpstack.h).
  *
  * Сессия = 4-кортеж (appIP:appPort <-> adapterIP:dstPort).
- *  - SYN из TUN -> SYN-ACK от адаптера + фоновый поток: dialTunnel на dstIP:dstPort,
- *    затем двусторонний перенос данных.
+ *  - SYN из TUN -> SYN-ACK от имени РЕАЛЬНОЙ цели (dstIP, «masking» как в netstack)
+ *    + фоновый поток: dialTunnel на dstIP:dstPort, затем двусторонний перенос данных.
  *  - app->tunnel: данные кладутся в кольцо appToTun; ACK продвигается только если место
  *    есть (нет места -> не ACK-аем, ОС-стек приложения сам ретрансмитит) — это и flow control.
  *  - tunnel->app: данные кладутся в кольцо tunToApp и сегментируются с учётом окна
@@ -51,6 +51,7 @@ typedef struct Session {
     int tunnelReady;         /* 0 = коннект, 1 = готов, 2 = ошибка, 3 = закрыт worker'ом */
     BOOL wroteFinToTunnel;
     BOOL finSentToApp;
+    BOOL dataToAppLogged;   /*Diagnostic: первый поток данных приложению учтён */
 
     /* our -> app */
     uint32_t iss, sndUna, sndSentEnd, peerWin;
@@ -190,10 +191,15 @@ static void send_tcp(Session *s, uint32_t seq, uint32_t ack, BYTE flags,
     total = 20 + 20 + optLen + plen;
     put_be16(ip + 2, (uint16_t)total);
     put_be16(ip + 4, (uint16_t)(InterlockedIncrement(&g_ipId) & 0xffff));
-    ip[5] = 0x40; /* DF */
+    ip[6] = 0x40; /* DF: бит 0x40 в байте 6 (байт 5 — младший байт ID) */
     ip[8] = 64;   /* TTL */
     ip[9] = 6;    /* TCP */
-    put_be32(ip + 12, g_ourIp);
+    /* src = РЕАЛЬНЫЙ адрес цели (приём «masking», как в gVisor netstack Android-моста):
+     * сокет приложения подключался к dstIp и ждёт ответ именно от него. С адресом
+     * адаптера (10.66.0.2) в src Windows не сопоставлял пакет с сокетом по
+     * 4-кортежу — SYN-ACK отбрасывались, рукопожатие не завершалось никогда,
+     * приложения бесконечно переподключались («сеть пропала» при живых туннелях). */
+    put_be32(ip + 12, s->dstIp);
     put_be32(ip + 16, s->appIp);
     put_be16(ip + 10, csum_finish(csum_add(ip, 20, 0)));
 
@@ -218,10 +224,10 @@ static void send_tcp(Session *s, uint32_t seq, uint32_t ack, BYTE flags,
     if (optLen) memcpy(tc + 20, opt, optLen);
     if (plen) memcpy(tc + 20 + optLen, payload, plen);
 
-    /* контрольная сумма TCP с псевдозаголовком */
+    /* контрольная сумма TCP с псевдозаголовком (src = dstIp, см. IP-заголовок) */
     {
         uint32_t sum = 0;
-        sum += (g_ourIp >> 16) & 0xffff; sum += g_ourIp & 0xffff;
+        sum += (s->dstIp >> 16) & 0xffff; sum += s->dstIp & 0xffff;
         sum += (s->appIp >> 16) & 0xffff; sum += s->appIp & 0xffff;
         sum += 6;
         sum += (uint32_t)(20 + optLen + plen);
@@ -240,7 +246,9 @@ static void flush_tx_locked(Session *s) {
         uint32_t win;
         BYTE payload[TS_MSS];
 
-        if (s->state != ST_ESTAB) return;
+        /* ST_FIN_APP тоже отдаём данные: сервер мог прислать ответ и закрыть
+         * свою сторону, пока приложение уже успело закрыть свою */
+        if (s->state != ST_ESTAB && s->state != ST_FIN_APP) return;
         win = s->peerWin;
         if (win == 0) return;
 
@@ -256,6 +264,16 @@ static void flush_tx_locked(Session *s) {
         if (n == 0) return;
         send_tcp(s, s->sndSentEnd, s->rcvNxt, FL_ACK | FL_PSH, payload, n, NULL, 0);
         s->sndSentEnd += (uint32_t)n;
+        if (!s->dataToAppLogged) {
+            static LONG dataCount = 0;
+            LONG dn = InterlockedIncrement(&dataCount);
+            s->dataToAppLogged = TRUE;
+            if (dn <= 5 || dn % 25 == 0)
+                logw(L"TUN: данные от %u.%u.%u.%u:%u пошли приложению (#%d)",
+                     (unsigned)((s->dstIp >> 24) & 0xff), (unsigned)((s->dstIp >> 16) & 0xff),
+                     (unsigned)((s->dstIp >> 8) & 0xff), (unsigned)(s->dstIp & 0xff),
+                     (unsigned)s->dstPort, (int)dn);
+        }
     }
 }
 
@@ -406,8 +424,23 @@ static unsigned __stdcall session_worker(void *arg) {
                 LeaveCriticalSection(&s->cs);
             } else {
                 if (n == 0) {
-                    /* EOF туннеля -> FIN приложению, затем закрываем сессию */
+                    /* EOF туннеля. Перед FIN приложению ОБЯЗАТЕЛЬНО выгружаем
+                     * остаток кольца: сервер часто закрывает соединение сразу
+                     * после ответа (Connection: close), и без этого ответа
+                     * приложение получало FIN вместо тела — бесконечные
+                     * ретраи и «пропала сеть» при живых туннелях. */
+                    ULONGLONG drainStart = GetTickCount64();
                     int doFin = 0;
+                    for (;;) {
+                        int drained;
+                        EnterCriticalSection(&s->cs);
+                        drained = (s->quit || s->state == ST_KILLING ||
+                                   (s->tunToApp.count == 0 && s->sndUna == s->sndSentEnd));
+                        if (!drained) flush_tx_locked(s);
+                        LeaveCriticalSection(&s->cs);
+                        if (drained || GetTickCount64() - drainStart > 5000) break;
+                        Sleep(20);
+                    }
                     EnterCriticalSection(&s->cs);
                     if (s->state != ST_KILLING && !s->finSentToApp) {
                         s->finSentToApp = TRUE;
@@ -597,6 +630,11 @@ void tstack_packet_tcp(const BYTE *pkt, SIZE_T len) {
     segWin = be16(tc + 14);
     flags = tc[13];
 
+    /* ВНИМАНИЕ: адрес назначения здесь — РЕАЛЬНАЯ цель подключения (135.236.x.x),
+     * а не адрес адаптера: ОС шлёт в TUN весь маршрутизируемый трафик как есть,
+     * а стек отвечает от имени цели («masking»). Фильтр «dst != адрес адаптера ->
+     * дроп» убивал все SYN разом (проверено сборкой r6 — не прошло ни одно
+     * рукопожатие). Никакой фильтрации по dst здесь быть не должно. */
     s = find_session(appIp, appPort, dstIp, dstPort);
     if (!s) {
         if ((flags & FL_SYN) && !(flags & FL_ACK)) {
@@ -643,7 +681,14 @@ void tstack_packet_tcp(const BYTE *pkt, SIZE_T len) {
     if (flags & FL_ACK) {
         s->peerWin = segWin;
         if (s->state == ST_SYNRCVD && seq_ge(segAck, s->sndSentEnd)) {
+            static LONG estabCount = 0;
+            LONG n = InterlockedIncrement(&estabCount);
             s->state = ST_ESTAB;
+            if (n <= 5 || n % 25 == 0)
+                logw(L"TUN: рукопожатие TCP завершено -> %u.%u.%u.%u:%u (#%d)",
+                     (unsigned)((s->dstIp >> 24) & 0xff), (unsigned)((s->dstIp >> 16) & 0xff),
+                     (unsigned)((s->dstIp >> 8) & 0xff), (unsigned)(s->dstIp & 0xff),
+                     (unsigned)s->dstPort, (int)n);
         }
         if (seq_gt(segAck, s->sndUna) && !seq_gt(segAck, s->sndSentEnd)) {
             SIZE_T adv = (SIZE_T)(segAck - s->sndUna);
@@ -673,6 +718,8 @@ void tstack_packet_tcp(const BYTE *pkt, SIZE_T len) {
             s->wroteFinToTunnel = TRUE;
             shutdown(s->tunnel, SD_SEND);
         }
+        /* shutdown() на уже закрытом worker'ом сокете — no-op, FIN в туннель
+         * не уйдёт; не страшно: closesocket() worker'а уже закрыл сторону */
     }
 
     if (s->state != ST_KILLING) {
@@ -681,6 +728,16 @@ void tstack_packet_tcp(const BYTE *pkt, SIZE_T len) {
         EnterCriticalSection(&s->cs);
         /* после ACK/данных могла измениться обстановка — ещё раз попробуем выслать хвост */
         flush_tx_locked(s);
+        /* туннель закрыт worker'ом и всё отдано приложению — допишем наш FIN
+         * (случай: FIN приложения раньше, чем worker закончил отдачу) */
+        if (s->state == ST_FIN_APP && s->tunnelReady == 3 &&
+            s->tunToApp.count == 0 && s->sndUna == s->sndSentEnd && !s->finSentToApp) {
+            s->finSentToApp = TRUE;
+            LeaveCriticalSection(&s->cs);
+            send_tcp(s, s->sndSentEnd, s->rcvNxt, FL_FIN | FL_ACK, NULL, 0, NULL, 0);
+            EnterCriticalSection(&s->cs);
+            s->sndSentEnd++;
+        }
     }
     LeaveCriticalSection(&s->cs);
 }

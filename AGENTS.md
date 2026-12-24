@@ -266,14 +266,40 @@ GDI-drawn icons, no exotic glyphs (←/▶/→ render as tofu without Segoe UI S
 `android/bridge/bridge.go`, and `windows/proto.c` (`sp_dial()`/`sp_relay()`) — protocol edits must
 be mirrored in all of them.
 
+TUN ROOT pitfall (fixed 2026-12): every TCP packet the userland stack injects must carry the
+**real destination IP as source** (`put_be32(ip+12, s->dstIp)` + pseudo-header to match — the
+netstack "masking" trick, same as gVisor in `android/bridge`). With the adapter's own
+`10.66.0.2` in src, Windows never matches the packet to the connecting socket's 4-tuple and
+silently drops every SYN-ACK/data/FIN: tunnels establish fine (outbound works) but handshakes
+never complete — browsers reconnect forever ("network gone" while `Tunnel established` keeps
+scrolling). The DNS bridge was immune because it already crafted responses with src = the DNS
+server's real address.
+
+TUN restart pitfall (fixed 2026-12): Wintun deletes an adapter ASYNCHRONOUSLY after CloseHandle.
+A second `tun_start()` that races the deletion gets `WintunCreateAdapter` 0xB7 or
+`CreateUnicastIpAddressEntry` 0x57 ("Адрес не назначен" on stop→start, first start fine).
+Mitigation in `windows/tun.c`: `wait_old_adapter_gone()` (polls `ConvertInterfaceAliasToLuid`
+until the alias disappears), `purge_stale_tun_addr()` (deletes lingering 10.66.0.2 from any
+interface), and bounded retry loops around CreateAdapter/CreateUnicastIpAddressEntry.
+
 TUN pitfall (fixed 2026-12): a fragment check must not test the raw flags+offset field — Windows
 sets DF on every unicast packet, so `be16(ip+6)!=0` silently drops ALL traffic (symptom: TUN up,
 routes fine, only IGMP/mDNS reach the reader, complete network blackhole). Test MF (0x2000) and
-fragment offset (0x1FFF) only; DF (0x4000) is a normal packet.
+fragment offset (0x1FFF) only; DF (0x4000) is a normal packet. (Cosmetic twin bug there: DF is bit
+0x40 of byte **6**; `ip[5]=0x40` clobbers the low IP-ID byte instead.)
 
-Wine smoke test: `wine build/simpleproxy_win.exe` (no wintun.dll — HTTP mode fully testable, TUN
-must be tested on real Windows). `pkill`/`pgrep` patterns matching `simpleproxy_win` also match the
-`bash -c 'wine build/simpleproxy_win.exe'` wrapper — filter with `grep -v bash`.
+TUN DNS-bridge pitfall (fixed 2026-12): **every** consumer of `sp_dial()` must XOR all
+post-handshake bytes in both directions — `dns_process()` in `windows/tun.c` sent the DNS-over-TCP
+query and read the response as plaintext, so the relay XOR-decoded the query into garbage and its
+XOR'd replies never parsed (symptom: tunnels establish, `DNS-поток: dial` logs appear, but no
+outcome lines ever print and nothing resolves — "network disappears" while CONNECT mode works).
+Bonus bug in the same code: `htons(len)` followed by manual `>>8`/low-byte extraction is a
+double byte-swap — write the 2-byte length prefix with explicit shifts.
+
+Testing: do NOT smoke-test under Wine (user instruction — misleading results, e.g. Cyrillic lost
+in app.log). Verify via warning-free dual mingw builds (`touch *.c` first — the Makefile has no
+header dependency tracking) and real-Windows logs from the user; `SP_BUILD_VERSION` in
+`windows/log.h` is stamped into every run's log so builds are identifiable.
 
 ## Project-Local Skills
 

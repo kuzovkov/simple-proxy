@@ -140,7 +140,7 @@ void tun_recover_orphans(void) {
 /* ---------- маршруты ---------- */
 
 static ULONG add_route_v4(const char *dest, UINT8 plen, const char *gw,
-                          NET_IFINDEX ifIdx, ULONG metric) {
+                          NET_IFINDEX ifIdx, NET_LUID luid, BOOL useLuid, ULONG metric) {
     MIB_IPFORWARD_ROW2 row;
     ULONG st;
     char jl[160];
@@ -152,14 +152,18 @@ static ULONG add_route_v4(const char *dest, UINT8 plen, const char *gw,
 
     memset(&row, 0, sizeof(row));
     InitializeIpForwardEntry(&row);
-    row.InterfaceIndex = ifIdx;
+    if (useLuid) row.InterfaceLuid = luid; /* как wireguard: интерфейс по LUID */
+    else row.InterfaceIndex = ifIdx;
     row.DestinationPrefix.Prefix.si_family = AF_INET;
     row.DestinationPrefix.Prefix.Ipv4.sin_addr.S_un.S_addr = inet_addr(dest);
     row.DestinationPrefix.PrefixLength = plen;
     row.NextHop.si_family = AF_INET;
     row.NextHop.Ipv4.sin_addr.S_un.S_addr = inet_addr(gw);
     row.Metric = metric;
-    row.Protocol = RouteProtocolLocal;
+    /* Protocol=0, Origin=NlroManual — как wireguard. RouteProtocolLocal заявляет
+     * маршрут «внутренним» для TCP/IP-стека, и стек вправе снести его при
+     * перестройке состояния интерфейса (маршрут добавлен, через секунды — нет). */
+    row.Protocol = (NL_ROUTE_PROTOCOL)0;
     row.Origin = NlroManual;
     row.Publish = FALSE;
 
@@ -252,6 +256,106 @@ static int run_hidden_cmd(const wchar_t *cmdline, DWORD timeoutMs) {
     return (code == 0) ? 0 : (int)code;
 }
 
+/* Кто побеждает среди default-маршрутов: TRUE, если лучший (минимальный metric)
+ * — на TUN-интерфейсе. logRoutes=TRUE — писать все дефолты в лог. */
+static BOOL default_wins_tun(BOOL logRoutes) {
+    PMIB_IPFORWARD_TABLE2 rtab = NULL;
+    BOOL tunHas = FALSE, wins;
+    ULONG i, bestNonTun = 0xFFFFFFFFu, bestTun = 0xFFFFFFFFu;
+
+    if (GetIpForwardTable2(AF_INET, &rtab) != NO_ERROR) return FALSE;
+    for (i = 0; i < rtab->NumEntries; ++i) {
+        MIB_IPFORWARD_ROW2 *r = &rtab->Table[i];
+        if (r->DestinationPrefix.PrefixLength != 0) continue;
+        if (logRoutes) {
+            char nh[64] = "";
+            wchar_t wnh[96];
+            if (r->NextHop.si_family == AF_INET)
+                inet_ntop(AF_INET, &r->NextHop.Ipv4.sin_addr, nh, sizeof(nh));
+            utf8_to_utf16(nh, wnh, 96);
+            logw(L"Проверка: default 0.0.0.0/0 nh=%s if=%u metric=%u",
+                 wnh, (unsigned)r->InterfaceIndex, (unsigned)r->Metric);
+        }
+        if (r->InterfaceIndex == g_ifIndex) {
+            tunHas = TRUE;
+            if (r->Metric < bestTun) bestTun = r->Metric;
+        } else if (r->Metric < bestNonTun) {
+            bestNonTun = r->Metric;
+        }
+    }
+    FreeMibTable(rtab);
+    /* Ничья по metric трактуется в пользу TUN: стек выбирает его тоже
+     * (проверено на живой машине: трафик в TUN шёл при metric=0 у обоих). */
+    wins = (tunHas && bestTun <= bestNonTun);
+    return wins;
+}
+
+/* Самопроверка применённой конфигурации. Читает назад адрес, metric/MTU и
+ * таблицу default-маршрутов: netsh может вернуть 0, ничего по сути не применив,
+ * а без unicast-трафика в TUN сеть просто пропадает. Пишет в лог всё, что
+ * реально видит IP-стек, и пытается починить default через netsh. */
+static BOOL verify_configuration(void) {
+    BOOL addrFound = FALSE;
+    PMIB_UNICASTIPADDRESS_TABLE utab = NULL;
+    MIB_IPINTERFACE_ROW ifRow;
+
+    /* 1. адрес на TUN-адаптере */
+    if (GetUnicastIpAddressTable(AF_INET, &utab) == NO_ERROR) {
+        ULONG i;
+        for (i = 0; i < utab->NumEntries; ++i) {
+            MIB_UNICASTIPADDRESS_ROW *r = &utab->Table[i];
+            char as[64];
+            wchar_t was[96];
+            if (r->InterfaceLuid.Value != g_luid.Value) continue;
+            inet_ntop(AF_INET, &r->Address.Ipv4.sin_addr, as, sizeof(as));
+            utf8_to_utf16(as, was, 96);
+            logw(L"Проверка: адрес TUN = %s/%u", was, (unsigned)r->OnLinkPrefixLength);
+            addrFound = TRUE;
+        }
+        FreeMibTable(utab);
+    }
+    if (!addrFound)
+        logw(L"ВАЖНО: адрес 10.66.0.2 НЕ назначен на SimpleProxy — unicast в TUN не пойдёт");
+
+    /* 2. metric / MTU интерфейса */
+    memset(&ifRow, 0, sizeof(ifRow));
+    ifRow.Family = AF_INET;
+    ifRow.InterfaceLuid = g_luid;
+    if (GetIpInterfaceEntry(&ifRow) == NO_ERROR) {
+        logw(L"Проверка: TUN IPv4 metric=%u (auto=%u), MTU=%u",
+             (unsigned)ifRow.Metric, (unsigned)ifRow.UseAutomaticMetric, (unsigned)ifRow.NlMtu);
+        if (ifRow.UseAutomaticMetric || ifRow.Metric > 20)
+            logw(L"ВАЖНО: metric TUN-адаптера не минимальный — default может выбираться мимо TUN");
+    }
+
+    /* 3. default-маршруты: список + кто побеждает */
+    if (default_wins_tun(TRUE)) {
+        logw(L"Проверка OK: default выбирается через TUN");
+        return addrFound;
+    }
+    logw(L"ВАЖНО: default-маршрут не выбирается через TUN (if=%u) — пробую netsh",
+         (unsigned)g_ifIndex);
+    {
+        int rc = run_hidden_cmd(
+            L"netsh interface ipv4 add route prefix=0.0.0.0/0 interface=\"SimpleProxy\" "
+            L"metric=1 store=active", 15000);
+        if (rc != 0)
+            rc = run_hidden_cmd(
+                L"netsh interface ipv4 add route prefix=0.0.0.0/0 interface=\"SimpleProxy\" "
+                L"nexthop=0.0.0.0 metric=1 store=active", 15000);
+        if (rc == 0) logw(L"Default-маршрут через TUN добавлен netsh");
+        else logw(L"netsh add route не помог (rc=%d) — проверьте вручную: "
+                  L"route print 0.0.0.0 и netsh interface ipv4 show interfaces", rc);
+    }
+    Sleep(300);
+    if (default_wins_tun(FALSE)) {
+        logw(L"Перепроверка OK: после netsh default идёт через TUN");
+        return addrFound;
+    }
+    logw(L"Перепроверка: default по-прежнему НЕ через TUN — сеть через туннель не пойдёт");
+    return FALSE;
+}
+
 static void tun_set_dns(void) {
     /* DNS вешается на TUN-адаптер и исчезает вместе с ним — отдельного отката не требует.
      * netsh выбирается ради совместимости (SetInterfaceDnsSettings есть только Win8.1+). */
@@ -271,23 +375,66 @@ static void tun_set_dns(void) {
     else logw(L"DNS на TUN-адаптере: 1.1.1.1, 8.8.8.8");
 }
 
+/* Ждём, пока старый адаптер SimpleProxy будет полностью уничтожен: Wintun
+ * удаляет адаптер АСИНХРОННО после CloseHandle. Пока он жив, WintunCreateAdapter
+ * с тем же именем отдаёт 0xB7, а CreateUnicastIpAddressEntry на новом адаптере
+ * может возвращать 0x57 из-за конфликта с полумёртвым адаптером/его адресом
+ * (симптом: первый запуск TUN OK, повторный — «Адрес не назначен: 0x57»). */
+static void wait_old_adapter_gone(void) {
+    NET_LUID l;
+    int waited = 0;
+    while (ConvertInterfaceAliasToLuid(TUN_ADAPTER_NAME, &l) == NO_ERROR) {
+        if (waited == 0)
+            logw(L"Прошлый адаптер SimpleProxy ещё уничтожается — жду завершения...");
+        Sleep(250);
+        waited += 250;
+        if (waited >= 15000) {
+            logw(L"Адаптер так и не исчез за 15 с — продолжаю на свой риск");
+            return;
+        }
+    }
+    if (waited >= 250) logw(L"Старый адаптер уничтожен (подождал %d мс)", waited);
+}
+
+/* Снести 10.66.0.2, если он остался висеть на каком-либо интерфейсе
+ * (полудестроированный адаптер прошлой сессии) — иначе создание адреса
+ * на новом адаптере отбивается. */
+static void purge_stale_tun_addr(void) {
+    MIB_UNICASTIPADDRESS_TABLE *tab = NULL;
+    ULONG i, killed = 0;
+    if (GetUnicastIpAddressTable(AF_INET, &tab) != NO_ERROR) return;
+    for (i = 0; i < tab->NumEntries; ++i) {
+        MIB_UNICASTIPADDRESS_ROW *r = &tab->Table[i];
+        if (r->Address.si_family == AF_INET &&
+            r->Address.Ipv4.sin_addr.S_un.S_addr == htonl(TUN_IP_HOST)) {
+            if (DeleteUnicastIpAddressEntry(r) == NO_ERROR) killed++;
+        }
+    }
+    FreeMibTable(tab);
+    if (killed) {
+        logw(L"Удалены зависевшие адреса 10.66.0.2 от прошлых сессий: %u", (unsigned)killed);
+        Sleep(200);
+    }
+}
+
 static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
     MIB_UNICASTIPADDRESS_ROW uniRow;
     MIB_IPINTERFACE_ROW ifRow;
-    ULONG st;
+    ULONG st = NO_ERROR;
+    int attempt;
     char gwOrig[32] = "";
     NET_IFINDEX phyIdx = 0;
     char vpsIp[64];
 
-    /* 1. адрес 10.66.0.2/24. На Win10 SetUnicastIpAddressEntry иногда
-     * возвращает 0x57 (ERROR_INVALID_PARAMETER) даже для корректной строки —
-     * тогда назначаем адрес через netsh (как DNS), это надёжно. */
+    /* 1. адрес 10.66.0.2/32. Как в wireguard-windows: адреса ещё нет, поэтому
+     * CreateUnicastIpAddressEntry по ОДНОМУ LUID (Set* на свежем wintun-адаптере
+     * отдаёт 0x57 и ничего не создаёт). Сносим залежавшийся адрес и повторяем
+     * Create, пока адаптер доконечается: на повторных запусках 0x57 — гонка с
+     * асинхронным удалением прошлого адаптера. Fallback'и: Set*, затем netsh. */
+    purge_stale_tun_addr();
     memset(&uniRow, 0, sizeof(uniRow));
-    uniRow.InterfaceLuid = g_luid;
-    uniRow.InterfaceIndex = g_ifIndex;
     InitializeUnicastIpAddressEntry(&uniRow);
     uniRow.InterfaceLuid = g_luid;
-    uniRow.InterfaceIndex = g_ifIndex;
     uniRow.Address.si_family = AF_INET;
     uniRow.Address.Ipv4.sin_addr.S_un.S_addr = htonl(TUN_IP_HOST);
     uniRow.OnLinkPrefixLength = TUN_PREFIX_LEN;
@@ -295,7 +442,19 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
     uniRow.DadState = IpDadStatePreferred;
     uniRow.PreferredLifetime = 0xFFFFFFFFul;
     uniRow.ValidLifetime = 0xFFFFFFFFul;
-    st = SetUnicastIpAddressEntry(&uniRow);
+    for (attempt = 0; ; ++attempt) {
+        st = CreateUnicastIpAddressEntry(&uniRow);
+        if (st == ERROR_OBJECT_ALREADY_EXISTS) { /* остался от прошлой сессии */
+            DeleteUnicastIpAddressEntry(&uniRow);
+            st = CreateUnicastIpAddressEntry(&uniRow);
+        }
+        if (st == NO_ERROR || attempt >= 10) break;
+        if (attempt == 0)
+            logw(L"CreateUnicastIpAddressEntry: 0x%08x — повторяю (адаптер, видимо, "
+                 L"ещё регистрируется)", (unsigned)st);
+        Sleep(400);
+    }
+    if (st != NO_ERROR) st = SetUnicastIpAddressEntry(&uniRow);
     if (st != NO_ERROR) {
         int attempt, rc = -1;
         char ipStr[40], maskStr[40];
@@ -303,7 +462,7 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
         struct in_addr a;
         ULONG m = (TUN_PREFIX_LEN >= 32) ? 0xFFFFFFFFul
                   : (TUN_PREFIX_LEN == 0 ? 0ul : (0xFFFFFFFFul << (32 - TUN_PREFIX_LEN)));
-        logw(L"SetUnicastIpAddressEntry: 0x%08x — пробую назначить адрес через netsh",
+        logw(L"Create/SetUnicastIpAddressEntry: 0x%08x — пробую назначить адрес через netsh",
              (unsigned)st);
         a.S_un.S_addr = htonl(TUN_IP_HOST);
         strncpy(ipStr, inet_ntoa(a), sizeof(ipStr) - 1); ipStr[sizeof(ipStr) - 1] = '\0';
@@ -319,7 +478,7 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
         }
         if (rc != 0) {
             if (err && errc)
-                _snwprintf(err, errc, L"SetUnicastIpAddressEntry: 0x%08x (netsh rc=%d)",
+                _snwprintf(err, errc, L"Адрес не назначен: 0x%08x (netsh rc=%d)",
                            (unsigned)st, rc);
             return FALSE;
         }
@@ -374,7 +533,7 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
 
     /* 4. default-маршрут через TUN. NextHop 0.0.0.0 = on-link к интерфейсу:
      * «шлюз из подсети» на wintun использовать нельзя — ARP не отвечает никто. */
-    st = add_route_v4("0.0.0.0", 0, "0.0.0.0", g_ifIndex, 0);
+    st = add_route_v4("0.0.0.0", 0, "0.0.0.0", g_ifIndex, g_luid, TRUE, 0);
     if (st != NO_ERROR)
         logw(L"Добавление default-маршрута через TUN: 0x%08x", (unsigned)st);
     else
@@ -406,7 +565,11 @@ static BOOL configure_ip_and_routes(wchar_t *err, size_t errc) {
         } else if (!haveGw) {
             logw(L"Исходный default-шлюз не найден — исключающий маршрут до %s не добавлен", wv4);
         } else {
-            st = add_route_v4(v4, 32, gwOrig, phyIdx, 1);
+            NET_LUID phyLuid;
+            BOOL phyLuidOk;
+            memset(&phyLuid, 0, sizeof(phyLuid));
+            phyLuidOk = (ConvertInterfaceIndexToLuid(phyIdx, &phyLuid) == NO_ERROR);
+            st = add_route_v4(v4, 32, gwOrig, phyIdx, phyLuid, phyLuidOk, 1);
             if (st != NO_ERROR)
                 logw(L"Исключающий маршрут %s/32 -> %s: 0x%08x", wv4, wgw, (unsigned)st);
             else
@@ -425,10 +588,14 @@ static void tun_send_ipv4(const BYTE *pkt, SIZE_T len, void *ctx) {
     if (!g_session) return;
     EnterCriticalSection(&g_tunCs);
     dst = pAllocateSendPacket(g_session, len);
+    if (!dst) { Sleep(2); dst = pAllocateSendPacket(g_session, len); }
+    if (!dst) { Sleep(8); dst = pAllocateSendPacket(g_session, len); }
     if (dst) {
         memcpy(dst, pkt, len);
         pSendPacket(g_session, dst);
     } else {
+        /* кольцо на 256 КБ заполняется только шквалом (пик загрузки страницы);
+         * TCP приложения восстановит потерянное ретрансмитами */
         static LONG drops = 0;
         LONG d = InterlockedIncrement(&drops);
         if (d % 100 == 1) logw(L"TUN: кольцо переполнено, пакет отброшен (#%d)", (int)d);
@@ -496,11 +663,15 @@ static BOOL dns_dequeue(DnsItem *out) {
 }
 
 static void dns_process(const DnsItem *it) {
+    static LONG procCount = 0;
+    static LONG failCount = 0;
+    LONG pn = InterlockedIncrement(&procCount);
     char host[32];
     wchar_t whost[64];
     wchar_t derr[160];
     SOCKET sock;
-    BYTE qb[2], rb[2];
+    BYTE qbuf[2 + sizeof(((DnsItem *)0)->payload)];
+    BYTE rb[2];
     BYTE resp[2048];
     uint16_t rlen;
     static LONG qcount = 0;
@@ -511,6 +682,10 @@ static void dns_process(const DnsItem *it) {
     host[sizeof(host) - 1] = '\0';
     utf8_to_utf16(host, whost, 64);
 
+    /* трасса: поток жив и добрался до dial (иначе DNS-мост молча не работает) */
+    if (pn <= 5 || pn % 100 == 0)
+        logw(L"DNS-поток: dial к %s:53, обработано #%d", whost, (int)pn);
+
     sock = sp_dial(&g_dnsSrv, host, 53, derr, 160);
     if (sock == INVALID_SOCKET) {
         LONG q = InterlockedIncrement(&qcount);
@@ -520,18 +695,51 @@ static void dns_process(const DnsItem *it) {
     }
 
     {
-        uint16_t qbe = htons(it->len);
-        qb[0] = (BYTE)(qbe >> 8); qb[1] = (BYTE)qbe;
-        if (guaranteed_send(sock, qb, 2) != 0 ||
-            guaranteed_send(sock, it->payload, it->len) != 0) {
+        /* ВАЖНО: после sp_dial весь трафик туннеля XOR-обфусцирован в ОБЕ
+         * стороны (см. proto.h и relay в proxy_server.c). Раньше DNS-мост
+         * писал запрос и читал ответ ОТКРЫТЫМИ байтами: сервер расшифровывал
+         * запрос в мусор, а ответ приходил XOR-ным — DNS не резолвил ничего,
+         * в логе тишина. Плюс qbe = htons() + побайтовая распаковка давали
+         * двойной swap (префикс длины шёл перевёрнутым). */
+        LONG f;
+        qbuf[0] = (BYTE)(it->len >> 8); /* DNS-over-TCP: 2-байтная длина BE */
+        qbuf[1] = (BYTE)it->len;
+        memcpy(qbuf + 2, it->payload, it->len);
+        sp_xor(qbuf, (int)(2 + it->len), g_dnsSrv.xorKey);
+        if (guaranteed_send(sock, qbuf, (int)(2 + it->len)) != 0) {
+            f = InterlockedIncrement(&failCount);
+            if (f <= 10 || f % 50 == 0)
+                logw(L"DNS-поток: не отправили запрос %s:53 (#%d)", whost, (int)f);
             closesocket(sock);
             return;
         }
+        if (guaranteed_recv(sock, rb, 2) != 0) {
+            f = InterlockedIncrement(&failCount);
+            if (f <= 10 || f % 50 == 0)
+                logw(L"DNS-поток: нет ответа от %s:53 (timeout/закрытие) (#%d)",
+                     whost, (int)f);
+            closesocket(sock);
+            return;
+        }
+        sp_xor(rb, 2, g_dnsSrv.xorKey);
+        rlen = (uint16_t)((rb[0] << 8) | rb[1]);
+        if (rlen == 0 || rlen > sizeof(resp)) {
+            f = InterlockedIncrement(&failCount);
+            if (f <= 10 || f % 50 == 0)
+                logw(L"DNS-поток: неверная длина ответа от %s:53: %u (#%d)",
+                     whost, (unsigned)rlen, (int)f);
+            closesocket(sock);
+            return;
+        }
+        if (guaranteed_recv(sock, resp, rlen) != 0) {
+            f = InterlockedIncrement(&failCount);
+            if (f <= 10 || f % 50 == 0)
+                logw(L"DNS-поток: обрыв ответа от %s:53 (#%d)", whost, (int)f);
+            closesocket(sock);
+            return;
+        }
+        sp_xor(resp, rlen, g_dnsSrv.xorKey);
     }
-    if (guaranteed_recv(sock, rb, 2) != 0) { closesocket(sock); return; }
-    rlen = (uint16_t)((rb[0] << 8) | rb[1]);
-    if (rlen == 0 || rlen > sizeof(resp)) { closesocket(sock); return; }
-    if (guaranteed_recv(sock, resp, rlen) != 0) { closesocket(sock); return; }
     closesocket(sock);
 
     /* собрать IPv4+UDP-ответ приложению */
@@ -544,7 +752,7 @@ static void dns_process(const DnsItem *it) {
         memset(pkt, 0, 28);
         ip[0] = 0x45;
         ip[2] = (BYTE)(total >> 8); ip[3] = (BYTE)total;
-        ip[5] = 0x40;
+        ip[6] = 0x40; /* DF: бит 0x40 в байте 6 (байт 5 — младший байт ID) */
         ip[8] = 64;
         ip[9] = 17;
         *(uint32_t *)(ip + 12) = htonl(it->dstIp);
@@ -577,6 +785,7 @@ static void dns_process(const DnsItem *it) {
 static unsigned __stdcall dns_thread(void *arg) {
     DnsItem it;
     (void)arg;
+    logw(L"DNS-поток запущен");
     for (;;) {
         WaitForSingleObject(g_dnsWake, 300);
         if (g_stop) {
@@ -711,7 +920,21 @@ int tun_start(const Profile *p, wchar_t *err, size_t errc) {
     }
     journal_rollback(); /* осиротевшие изменения прошлой сессии */
 
-    g_adapter = pCreateAdapter(TUN_ADAPTER_NAME, TUN_ADAPTER_NAME, NULL);
+    /* прошлый адаптер удаляется асинхронно — дождёмся, иначе создание/адрес
+     * на повторном старте отбиваются (0xB7 / 0x57) */
+    wait_old_adapter_gone();
+
+    {
+        int cattempt;
+        for (cattempt = 0; ; ++cattempt) {
+            g_adapter = pCreateAdapter(TUN_ADAPTER_NAME, TUN_ADAPTER_NAME, NULL);
+            if (g_adapter) break;
+            if (GetLastError() != ERROR_OBJECT_ALREADY_EXISTS || cattempt >= 20) break;
+            if (cattempt == 0)
+                logw(L"WintunCreateAdapter: адаптер ещё существует — повторяю создание...");
+            Sleep(500);
+        }
+    }
     if (!g_adapter) {
         DWORD e = GetLastError();
         if (err && errc)
@@ -750,6 +973,8 @@ int tun_start(const Profile *p, wchar_t *err, size_t errc) {
         return -1;
     }
     tun_set_dns();
+    if (!verify_configuration())
+        logw(L"ВАЖНО: конфигурация TUN применена НЕ полностью — смотрите строки «Проверка/ВАЖНО» выше");
 
     InterlockedExchange(&g_stop, 0);
     tstack_init(tun_send_ipv4, NULL, TUN_IP_HOST, &g_tunProfile);
@@ -781,8 +1006,8 @@ int tun_start(const Profile *p, wchar_t *err, size_t errc) {
     }
 
     utf8_to_utf16(g_tunProfile.serverIp, wvps, 288);
-    logw(L"TUN-адаптер 'SimpleProxy' поднят: 10.66.0.2/24, MTU %d, ifIndex=%u",
-         TUN_MTU, (unsigned)g_ifIndex);
+    logw(L"TUN-адаптер 'SimpleProxy' поднят: 10.66.0.2/%u, MTU %d, ifIndex=%u (сборка %s)",
+         (unsigned)TUN_PREFIX_LEN, TUN_MTU, (unsigned)g_ifIndex, SP_BUILD_VERSION_W);
     logw(L"TUN: маршрутизация активных профилей через XOR-туннель -> %s:%u",
          wvps, (unsigned)g_tunProfile.serverPort);
     return 0;

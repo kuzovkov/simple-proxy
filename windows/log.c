@@ -33,6 +33,7 @@ void log_init(BOOL toConsole) {
         SetConsoleOutputCP(CP_UTF8);
     }
     if (!g_logFile) log_open_file();
+    logw(L"simpleproxy_win, сборка %s", SP_BUILD_VERSION_W);
 }
 
 void log_deinit(void) {
