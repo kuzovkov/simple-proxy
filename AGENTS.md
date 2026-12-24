@@ -46,6 +46,9 @@ obfuscation, not cryptography**. Do not describe it as secure encryption in docs
 | `android/build_bridge.sh` | Builds the Go bridge for arm64-v8a / armeabi-v7a / x86_64 into jniLibs |
 | `android/psd.md` | Original task spec for the Android app (Russian) |
 | `android/README.md` | Android build/install/debug instructions |
+| `windows/` | Windows client `simpleproxy_win.exe` (pure Win32 C, MinGW-w64 cross-build) — see "Windows Client" below |
+| `windows/Makefile` | Cross-build: `make` (x64 → `build/`), `make win32` (i686 → `build32/`) |
+| `.tasks/windows/psd.md` | Original task spec for the Windows client (Russian) |
 
 There is **no Makefile, CMake, or package manager**. Each program is built from its own sources:
 
@@ -247,6 +250,25 @@ Full instructions (SDK paths, ADB workflow, testing checklist) are in `android/R
 - The manifest declares `FOREGROUND_SERVICE` but no `foregroundServiceType`; if targetSdk is ever
   raised to 34+, Android 14 will require `android:foregroundServiceType="specialUse"` (or
   similar) and the matching permission.
+
+## Windows Client (`windows/`)
+
+`simpleproxy_win.exe` — Win 7/11 client with a v2rayNG-style profile list (owner-draw **LISTBOX**,
+not ListView — `LVM_SETITEMHEIGHT`/header-hiding are unreliable under Wine) and a profile form.
+HTTP mode = local CONNECT proxy on 127.0.0.1; TUN mode = Wintun adapter `10.66.0.2` + userland TCP
+(`tcpstack.c`, relies on reliable TUN delivery — no retransmit timers) + route/DNS journal with
+rollback and orphan recovery (`session.journal`). Build: `cd windows && make` (mingw-w64; both x64
+and `make win32` must stay warning-free; `wWinMain` needs `WINAPI` for the i686 stdcall prototype).
+Profiles: `%LOCALAPPDATA%\SimpleProxyWin\profiles.json`. The UI targets Wine-safe rendering:
+GDI-drawn icons, no exotic glyphs (←/▶/→ render as tofu without Segoe UI Symbol).
+
+**The wire protocol now has four implementations**: `proxy_client.c`, `proxy_server.c`,
+`android/bridge/bridge.go`, and `windows/proto.c` (`sp_dial()`/`sp_relay()`) — protocol edits must
+be mirrored in all of them.
+
+Wine smoke test: `wine build/simpleproxy_win.exe` (no wintun.dll — HTTP mode fully testable, TUN
+must be tested on real Windows). `pkill`/`pgrep` patterns matching `simpleproxy_win` also match the
+`bash -c 'wine build/simpleproxy_win.exe'` wrapper — filter with `grep -v bash`.
 
 ## Project-Local Skills
 
